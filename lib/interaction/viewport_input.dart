@@ -162,30 +162,59 @@ final class ViewportInput {
     if (drag == null) return;
     final anchor = drag.group.anchor;
     final hit = _pick(position, ignore: drag.group.ids);
-    final _Surface? surface = hit == null
-        ? _freeSurface(anchor.origin.y)
+    final missedBricks = hit == null || hit.brickId == null;
+    final _Surface? surface = missedBricks
+        ? _topFaceUnderRay(drag.group.ids) ??
+            (hit == null ? _freeSurface(anchor.origin.y) : _surfaceOf(hit, anchor))
         : _surfaceOf(hit, anchor);
     if (surface == null) return;
     _controller.dragTo(_candidateOrigins(surface, anchor));
   }
 
-  /// Origenes candidatos en medios studs. Primero el alineado a celdas;
-  /// despues los corridos medio stud, para studs centrales (cono 2x2).
+  /// Origenes candidatos en medios studs. Primero el alineado a celdas.
+  ///
+  /// Solo una base 1x1 prueba ademas el corrido medio stud: asi se centra
+  /// en el stud central de un cono 2x2. Una base mayor tambien encajaria
+  /// corrida, pero quedaria descentrada sin que el usuario lo pida.
   static List<GridPos> _candidateOrigins(_Surface surface, PlacedBrick anchor) {
     final x = (surface.center.x - anchor.spanX / 2) * 2;
     final z = (surface.center.y - anchor.spanZ / 2) * 2;
     final level = surface.level;
-    return [
-      GridPos(_nearestEven(x), level, _nearestEven(z)),
-      GridPos(_nearestOdd(x), level, _nearestOdd(z)),
-      GridPos(_nearestOdd(x), level, _nearestEven(z)),
-      GridPos(_nearestEven(x), level, _nearestOdd(z)),
-    ];
+    final aligned = GridPos(_nearestEven(x), level, _nearestEven(z));
+    final isSingleStud = anchor.spanX == 1 && anchor.spanZ == 1;
+    if (!isSingleStud) return [aligned];
+    return [aligned, GridPos(_nearestOdd(x), level, _nearestOdd(z))];
   }
 
   static int _nearestEven(double v) => 2 * (v / 2).round();
 
   static int _nearestOdd(double v) => 2 * ((v - 1) / 2).round() + 1;
+
+  /// Tolerancia de punteria: el rayo no toco ninguna malla, pero cruza la
+  /// cara superior de una pieza dentro de su huella. Pasa al apuntar justo
+  /// por encima de un borde, o a las esquinas vacias de una pieza redonda.
+  /// Gana la cara mas alta, que es la primera que cruza un rayo hacia abajo.
+  _Surface? _topFaceUnderRay(Set<BrickId> ignore) {
+    const margin = 0.15;
+    PlacedBrick? best;
+    vm.Vector3? bestPoint;
+    for (final brick in _controller.assembly.bricks) {
+      if (ignore.contains(brick.id) || brick.worldStudPoints.isEmpty) continue;
+      if (best != null && brick.top <= best.top) continue;
+      final p = scene!.rayAtHeight(brick.top * LegoUnits.plateHeight);
+      if (p == null) continue;
+      final box = brick.bounds;
+      final inside = p.x >= box.min.x / 2 - margin &&
+          p.x <= box.max.x / 2 + margin &&
+          p.z >= box.min.z / 2 - margin &&
+          p.z <= box.max.z / 2 + margin;
+      if (!inside) continue;
+      best = brick;
+      bestPoint = p;
+    }
+    if (best == null) return null;
+    return _Surface(_xz(bestPoint!) + _grabDelta, best.top);
+  }
 
   /// Sin nada bajo el cursor: plano horizontal a la altura actual.
   _Surface? _freeSurface(int level) {
