@@ -158,6 +158,7 @@ final class AssemblyController extends ChangeNotifier {
 
   void clearAll() {
     _commit(BuildEdit(removed: assembly.bricks.toList()));
+    _hovered = null;
     notifyListeners();
   }
 
@@ -168,6 +169,7 @@ final class AssemblyController extends ChangeNotifier {
   void _replay(BuildEdit? edit) {
     if (edit == null || _drag != null) return;
     assembly.apply(edit);
+    _hovered = null;
     notifyListeners();
   }
 

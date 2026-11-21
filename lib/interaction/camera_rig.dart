@@ -10,8 +10,8 @@ import 'package:vector_math/vector_math_64.dart';
 final class CameraRig {
   CameraRig({
     double yaw = math.pi / 4,
-    double pitch = 0.6,
-    double distance = 28,
+    double pitch = 0.72,
+    double distance = 44,
     Vector3? target,
   })  : _goalYaw = yaw,
         _goalPitch = pitch,

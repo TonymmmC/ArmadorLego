@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:three_js/three_js.dart' as three;
 
 import '../domain/brick_catalog.dart';
@@ -42,23 +44,35 @@ final class PlasticMaterials {
   static three.Material _create(int rgb, BrickLook look) {
     if (look == BrickLook.invalid) {
       return three.MeshPhongMaterial.fromMap({
-        'color': 0xE53935,
+        'color': _linear(0xE53935),
         'transparent': true,
         'opacity': 0.55,
         'depthWrite': false,
       });
     }
     return three.MeshPhongMaterial.fromMap({
-      'color': rgb,
-      'shininess': 90.0,
-      'specular': 0x3A3A3A,
-      'emissive': _emissiveFor(look),
+      'color': _linear(rgb),
+      'shininess': 55.0,
+      'specular': _linear(0x4A4A4A),
+      'emissive': _linear(_emissiveFor(look)),
     });
   }
 
   static int _emissiveFor(BrickLook look) => switch (look) {
-        BrickLook.hovered => 0x2A2A2A,
-        BrickLook.dragging => 0x1C1C1C,
+        BrickLook.hovered => 0x303030,
+        BrickLook.dragging => 0x202020,
         _ => 0x000000,
       };
+
+  /// three_js toma el hex como lineal y codifica la salida en sRGB.
+  /// Sin esta conversion, los colores oficiales LDraw salen lavados.
+  static int _linear(int rgb) =>
+      _channel(rgb >> 16) << 16 | _channel(rgb >> 8) << 8 | _channel(rgb);
+
+  static int _channel(int value) {
+    final c = (value & 0xFF) / 255;
+    final linear =
+        c <= 0.04045 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+    return (linear * 255).round();
+  }
 }

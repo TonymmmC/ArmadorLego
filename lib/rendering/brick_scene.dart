@@ -55,9 +55,10 @@ final class BrickScene {
   /// Refleja el estado del controlador: crea, quita y reubica mallas.
   void sync() {
     final alive = <BrickId>{};
+    final highlighted = _highlightedIds();
     for (final brick in _controller.sceneBricks) {
       alive.add(brick.id);
-      _visualFor(brick).retarget(brick, _lookOf(brick), _materials);
+      _visualFor(brick).retarget(brick, _lookOf(brick, highlighted), _materials);
     }
     _visuals.keys.where((id) => !alive.contains(id)).toList().forEach(_drop);
   }
@@ -144,16 +145,20 @@ final class BrickScene {
     return _visuals[brick.id] = visual;
   }
 
-  BrickLook _lookOf(PlacedBrick brick) {
+  BrickLook _lookOf(PlacedBrick brick, Set<BrickId> highlighted) {
     final drag = _controller.drag;
-    if (_controller.draggedIds.contains(brick.id)) {
-      return drag!.placement.isValid ? BrickLook.dragging : BrickLook.invalid;
+    if (drag != null && _controller.draggedIds.contains(brick.id)) {
+      return drag.placement.isValid ? BrickLook.dragging : BrickLook.invalid;
     }
+    return highlighted.contains(brick.id) ? BrickLook.hovered : BrickLook.normal;
+  }
+
+  /// Al pasar el mouse se resalta la pieza y lo que se levantaria con ella.
+  Set<BrickId> _highlightedIds() {
     final hovered = _controller.hovered;
-    if (hovered == null || drag != null) return BrickLook.normal;
-    return _controller.assembly.stackFrom(hovered).contains(brick.id)
-        ? BrickLook.hovered
-        : BrickLook.normal;
+    if (hovered == null || _controller.drag != null) return const {};
+    if (_controller.assembly.brickById(hovered) == null) return const {};
+    return _controller.assembly.stackFrom(hovered);
   }
 
   void _drop(BrickId id) => _visuals.remove(id)?.mesh.removeFromParent();
