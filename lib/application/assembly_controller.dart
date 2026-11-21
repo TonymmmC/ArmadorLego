@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
 
 import '../domain/assembly.dart';
 import '../domain/brick_catalog.dart';
@@ -7,6 +7,9 @@ import '../domain/edit_history.dart';
 import '../domain/grid.dart';
 import '../domain/placed_brick.dart';
 import '../domain/placement_solver.dart';
+
+/// Hechos que la UI puede querer comunicar (sonido, vibracion, analitica).
+enum AssemblyEvent { picked, placed, rejected, rotated, removed, undone, redone }
 
 /// Arrastre en curso. La construccion no cambia hasta soltar.
 final class DragSession {
@@ -45,6 +48,9 @@ final class AssemblyController extends ChangeNotifier {
   DragSession? _drag;
   BrickId? _hovered;
 
+  /// Oyente opcional de eventos (sonido). El controlador no sabe quien escucha.
+  ValueChanged<AssemblyEvent>? onEvent;
+
   BrickType get selectedType => _selectedType;
   BrickColor get selectedColor => _selectedColor;
   DragSession? get drag => _drag;
@@ -79,6 +85,7 @@ final class AssemblyController extends ChangeNotifier {
           group: DragGroup(anchorId: id, members: members),
           isSpawn: false,
         ));
+    _emit(AssemblyEvent.picked);
   }
 
   void beginSpawn() {
@@ -92,6 +99,7 @@ final class AssemblyController extends ChangeNotifier {
           group: DragGroup(anchorId: brick.id, members: [brick]),
           isSpawn: true,
         ));
+    _emit(AssemblyEvent.picked);
   }
 
   /// `anchorTarget` es el origen deseado del ancla; el solver fija la altura.
@@ -113,6 +121,7 @@ final class AssemblyController extends ChangeNotifier {
       drag.placement = _solver.solve(rotated, rotated.anchor.origin);
       drag.group = drag.placement.group;
     });
+    _emit(AssemblyEvent.rotated);
   }
 
   void endDrag() {
@@ -124,6 +133,9 @@ final class AssemblyController extends ChangeNotifier {
         removed: drag.isSpawn ? const [] : _originals(drag.group),
         added: drag.placement.group.members,
       ));
+      _emit(AssemblyEvent.placed);
+    } else if (drag.isVisible) {
+      _emit(AssemblyEvent.rejected);
     }
     notifyListeners();
   }
@@ -137,6 +149,7 @@ final class AssemblyController extends ChangeNotifier {
     final ids = assembly.stackFrom(id);
     _commit(BuildEdit(removed: [for (final i in ids) assembly.brickById(i)!]));
     _hovered = null;
+    _emit(AssemblyEvent.removed);
     notifyListeners();
   }
 
@@ -153,23 +166,30 @@ final class AssemblyController extends ChangeNotifier {
       removed: original.members,
       added: placement.group.members,
     ));
+    _emit(AssemblyEvent.rotated);
     notifyListeners();
   }
 
   void clearAll() {
     _commit(BuildEdit(removed: assembly.bricks.toList()));
     _hovered = null;
+    _emit(AssemblyEvent.removed);
     notifyListeners();
   }
 
-  void undo() => _replay(_history.undo());
+  void undo() {
+    if (_drag == null) _replay(_history.undo(), AssemblyEvent.undone);
+  }
 
-  void redo() => _replay(_history.redo());
+  void redo() {
+    if (_drag == null) _replay(_history.redo(), AssemblyEvent.redone);
+  }
 
-  void _replay(BuildEdit? edit) {
-    if (edit == null || _drag != null) return;
+  void _replay(BuildEdit? edit, AssemblyEvent event) {
+    if (edit == null) return;
     assembly.apply(edit);
     _hovered = null;
+    _emit(event);
     notifyListeners();
   }
 
@@ -180,6 +200,8 @@ final class AssemblyController extends ChangeNotifier {
 
   List<PlacedBrick> _originals(DragGroup group) =>
       [for (final id in group.ids) assembly.brickById(id)!];
+
+  void _emit(AssemblyEvent event) => onEvent?.call(event);
 
   void _update(VoidCallback change) {
     change();

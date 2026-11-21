@@ -31,6 +31,33 @@ final class PlacedBrick {
         GridPos(origin.x + spanX, top, origin.z + spanZ),
       );
 
+  /// Celdas de mundo (x, z) con stud arriba, ya rotadas.
+  ///
+  /// Un cuarto de vuelta lleva la celda (i, j) de una huella w x d a
+  /// (d - 1 - j, i) en la huella d x w. Es el mismo giro de `DragGroup`.
+  Set<(int, int)> get worldStudCells {
+    var cells = type.topStuds;
+    var depth = type.depth;
+    var width = type.width;
+    for (var turn = 0; turn < quarterTurns; turn++) {
+      cells = [for (final (i, j) in cells) (depth - 1 - j, i)];
+      (width, depth) = (depth, width);
+    }
+    return {for (final (i, j) in cells) (origin.x + i, origin.z + j)};
+  }
+
+  bool coversCell((int, int) cell) {
+    final (x, z) = cell;
+    return x >= origin.x &&
+        x < origin.x + spanX &&
+        z >= origin.z &&
+        z < origin.z + spanZ;
+  }
+
+  /// True si esta pieza encaja sobre los studs de `lower`.
+  bool restsOnStudsOf(PlacedBrick lower) =>
+      origin.y == lower.top && lower.worldStudCells.any(coversCell);
+
   PlacedBrick movedTo(GridPos newOrigin) => _copy(origin: newOrigin);
 
   PlacedBrick rotatedQuarter() =>

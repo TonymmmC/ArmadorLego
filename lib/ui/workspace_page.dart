@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:three_js/three_js.dart' as three;
 
 import '../application/assembly_controller.dart';
+import '../audio/sound_effects.dart';
 import '../interaction/camera_rig.dart';
 import '../interaction/viewport_input.dart';
 import '../rendering/brick_scene.dart';
@@ -20,6 +21,7 @@ final class WorkspacePage extends StatefulWidget {
 final class _WorkspacePageState extends State<WorkspacePage> {
   final AssemblyController _controller = AssemblyController();
   final CameraRig _rig = CameraRig();
+  final SoundEffects _sounds = SoundEffects();
   final GlobalKey _trashKey = GlobalKey();
   final FocusNode _focus = FocusNode(debugLabel: 'viewport');
   late final ViewportInput _input;
@@ -45,7 +47,8 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   Future<void> _setupScene() async {
     final scene = BrickScene(_three, _controller);
-    await scene.build();
+    await Future.wait([scene.build(), _sounds.load()]);
+    _controller.onEvent = _sounds.play;
     scene.placeCamera(_rig.eye, _rig.target);
     _three.addAnimationEvent((dt) {
       _rig.update(dt);

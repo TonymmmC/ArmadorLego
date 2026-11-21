@@ -27,7 +27,18 @@ final class PartLibrary {
     data!.scene.traverse((node) {
       if (node is three.Mesh && geometry == null) geometry = node.geometry;
     });
-    return geometry!;
+    return _centerFootprint(geometry!);
+  }
+
+  /// Algunas piezas LDraw (pendientes) traen el origen corrido un stud.
+  /// Se centra la huella en x/z para que todas compartan la convencion.
+  static three.BufferGeometry _centerFootprint(three.BufferGeometry geometry) {
+    geometry.computeBoundingBox();
+    final box = geometry.boundingBox!;
+    final cx = (box.min.x + box.max.x) / 2;
+    final cz = (box.min.z + box.max.z) / 2;
+    if (cx.abs() > 1e-3 || cz.abs() > 1e-3) geometry.translate(-cx, 0, -cz);
+    return geometry;
   }
 }
 

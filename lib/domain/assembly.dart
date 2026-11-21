@@ -73,16 +73,13 @@ final class Assembly {
     return stack;
   }
 
-  Iterable<PlacedBrick> _restingOn(PlacedBrick base) => _bricks.values.where(
-        (other) =>
-            other.origin.y == base.top &&
-            other.bounds.overlapsXZ(base.bounds),
-      );
+  Iterable<PlacedBrick> _restingOn(PlacedBrick base) =>
+      _bricks.values.where((other) => other.restsOnStudsOf(base));
 
   Iterable<PlacedBrick> _others(Set<BrickId> ignored) =>
       _bricks.values.where((brick) => !ignored.contains(brick.id));
 
+  /// Contacto real: una pieza apoya sobre studs de la otra, en cualquier sentido.
   static bool _studContact(PlacedBrick a, PlacedBrick b) =>
-      a.bounds.overlapsXZ(b.bounds) &&
-      (a.top == b.origin.y || b.top == a.origin.y);
+      a.restsOnStudsOf(b) || b.restsOnStudsOf(a);
 }
