@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:three_js/three_js.dart' as three;
 
 import '../application/assembly_controller.dart';
@@ -7,6 +8,7 @@ import '../interaction/camera_rig.dart';
 import '../interaction/viewport_input.dart';
 import '../rendering/brick_scene.dart';
 import 'help_card.dart';
+import 'panel.dart';
 import 'parts_panel.dart';
 import 'toolbar.dart';
 
@@ -38,7 +40,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       setup: _setupScene,
       onSetupComplete: () => setState(() {}),
       settings: three.Settings(
-        clearColor: 0xE6EAF0,
+        clearColor: 0xF4F4F5,
         antialias: true,
         enableShadowMap: true,
       ),
@@ -76,9 +78,9 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFE6EAF0),
-        body: LayoutBuilder(builder: (context, constraints) {
+  Widget build(BuildContext context) => ColoredBox(
+        color: const Color(0xFFF4F4F5),
+        child: LayoutBuilder(builder: (context, constraints) {
           _input.viewport = constraints.biggest;
           return Focus(
             focusNode: _focus,
@@ -106,6 +108,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
         Positioned(
           left: 16,
           top: 16,
+          bottom: 16,
           child: PartsPanel(
             controller: _controller,
             input: _input,
@@ -117,7 +120,10 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           top: 16,
           child: Toolbar(
             controller: _controller,
+            soundEnabled: _sounds.enabled,
+            helpVisible: _showHelp,
             onClaim: _input.claimUi,
+            onDone: _focus.requestFocus,
             onToggleHelp: () => setState(() => _showHelp = !_showHelp),
           ),
         ),
@@ -125,9 +131,12 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           Positioned(
             right: 16,
             bottom: 16,
-            child: Listener(
-              onPointerDown: (_) => _input.claimUi(),
-              child: const HelpCard(),
+            child: HelpCard(
+              onClaim: _input.claimUi,
+              onClose: () {
+                setState(() => _showHelp = false);
+                _focus.requestFocus();
+              },
             ),
           ),
         Positioned(
@@ -145,14 +154,21 @@ final class _LoadingCover extends StatelessWidget {
   const _LoadingCover();
 
   @override
-  Widget build(BuildContext context) => const ColoredBox(
-        color: Color(0xFFE6EAF0),
-        child: Center(
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return ColoredBox(
+      color: const Color(0xFFF4F4F5),
+      child: Center(
+        child: SizedBox(
+          width: 200,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 14),
-            Text('Cargando piezas LDraw...'),
+            const ShadProgress(minHeight: 4),
+            const SizedBox(height: 14),
+            Text('Cargando piezas LDraw...',
+                style: theme.mutedText.copyWith(fontSize: 13)),
           ]),
         ),
-      );
+      ),
+    );
+  }
 }

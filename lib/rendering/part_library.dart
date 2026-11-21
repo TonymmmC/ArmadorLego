@@ -13,9 +13,14 @@ final class PartLibrary {
 
   three.BufferGeometry geometryOf(BrickType type) => _geometries[type.id]!;
 
+  /// Carga en paralelo: con 80 piezas, una por una tarda varios segundos.
   Future<void> load(Iterable<String> partIds) async {
-    for (final id in partIds) {
-      _geometries[id] = await _loadGeometry('assets/parts/$id.glb');
+    final ids = partIds.toList();
+    final geometries = await Future.wait([
+      for (final id in ids) _loadGeometry('assets/parts/$id.glb'),
+    ]);
+    for (var k = 0; k < ids.length; k++) {
+      _geometries[ids[k]] = geometries[k];
     }
   }
 

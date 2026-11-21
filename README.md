@@ -30,7 +30,8 @@ lib/
   application/   Casos de uso (AssemblyController). Unica puerta para cambiar el modelo
   interaction/   Mouse y teclado -> camara y casos de uso. Camara orbital suavizada
   rendering/     Adaptador a three_js. Unica capa que conoce el motor
-  ui/            Paneles flotantes en Flutter
+  audio/         Sonidos de las acciones, a partir de eventos del controlador
+  ui/            Paneles flotantes con shadcn_ui (blanco y negro)
 ```
 
 ```
@@ -62,20 +63,39 @@ base de piezas que usan los editores LEGO de escritorio. `tools/ldraw2glb` las c
 a GLB: +Y arriba, 1 unidad = 1 stud, origen en el centro de la base, un solo material
 blanco que la app tine por color.
 
-| LDraw | Pieza |
-|-------|-------|
-| 3003 | Ladrillo 2x2 |
-| 3001 | Ladrillo 2x4 |
-| 3004 | Ladrillo 1x2 |
-| 3005 | Ladrillo 1x1 |
-| 3022 | Plate 2x2 |
-| 3020 | Plate 2x4 |
-| 3811 | Placa base 32x32 |
+32 piezas en cinco categorias, mas la placa base 3811 (32x32):
 
-Para agregar una pieza: convertirla con `tools/ldraw2glb`, copiar el GLB a
-`assets/parts/` y declararla en `BrickCatalog`.
+| Categoria | Piezas LDraw |
+|-----------|--------------|
+| Ladrillos | 3005, 3004, 3622, 3010, 3009, 3008, 3003, 3002, 3001, 2456, 3007 |
+| Plates | 3024, 3023, 3623, 3710, 3666, 3022, 3021, 3020, 3795, 3034, 3031, 3958 |
+| Tiles | 3070b, 3069b, 3068b |
+| Pendientes | 3039, 3040b, 3298, 3665 |
+| Redondas | 3062b, 4073 |
+
+**Studs por celda.** Cada pieza declara en que celdas tiene studs arriba. Un tile no
+tiene ninguno: no acepta piezas encima. Una pendiente solo los tiene en su fila alta.
+`tools/ldraw2glb/analyze.mjs` mide esas celdas sobre la malla LDraw, no se escriben a mano.
+
+Para agregar una pieza:
+
+```bash
+cd tools/ldraw2glb && npm install
+node convert.mjs <ruta-ldraw> ./out <id>
+node analyze.mjs        # medidas, altura y celdas con stud
+```
+
+Copiar el GLB a `assets/parts/` y declararla en `BrickCatalog` con los datos medidos.
 
 Los colores son los oficiales de `LDConfig.ldr`.
+
+## Sonido
+
+Cada accion tiene su sonido: colocar (tres variantes al azar), levantar, rotar, quitar,
+no encaja y deshacer. `SoundEffects` escucha los eventos del controlador; el dominio no
+sabe que existe el audio. Se puede silenciar desde la barra.
+
+Sonidos de [Kenney](https://kenney.nl) (Interface Sounds e Impact Sounds), licencia CC0.
 
 ## Ejecutar
 
@@ -95,11 +115,12 @@ flutter build web --release
 
 ## Pruebas
 
-`test/domain/` cubre el encaje, las colisiones, las pilas, la rotacion y el historial.
+`test/domain/` cubre el encaje, las colisiones, las pilas, la rotacion, el historial y
+las celdas con stud (tiles y pendientes).
 
 ## Hoja de ruta
 
-- Mas piezas LDraw (tejas, placas con agujero, ruedas) y conectores no stud.
+- Mas piezas LDraw (ventanas, puertas, ruedas) y conectores no stud (ejes, bisagras).
 - Version Windows y Android (mismo codigo; requiere toolchains nativos).
 - Gestos tactiles: pellizcar para zoom, dos dedos para girar.
 - Guardar y abrir construcciones en formato `.ldr`.

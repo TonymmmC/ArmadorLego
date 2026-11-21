@@ -59,13 +59,31 @@ for (const f of files) {
   const widthStuds = Math.round(mx[0] - mn[0]);
   const depthStuds = Math.round(mx[2] - mn[2]);
   // Stud vertices: above body top. Map to cell, clamp to footprint.
+  // Cluster stud-top vertices into stud centers (single linkage, radius 0.3 stud units).
+  // A stud centered on a grid line (e.g. the center of a 2x2 footprint) would otherwise
+  // be counted in all four cells it touches; those go to boundaryStuds instead.
+  const tops = [];
+  for (let i = 0; i < p.length; i += 3)
+    if (p[i + 1] > bodyTop + 0.05 && isInterior(p[i], p[i + 2])) tops.push([p[i] - mn[0], p[i + 2] - mn[2]]);
+  const parent = tops.map((_, i) => i);
+  const find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (let a = 0; a < tops.length; a++) for (let b = a + 1; b < tops.length; b++)
+    if (Math.hypot(tops[a][0] - tops[b][0], tops[a][1] - tops[b][1]) < 0.3) parent[find(a)] = find(b);
+  const groups = new Map();
+  tops.forEach((t, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(t); });
   const cells = new Set();
-  for (let i = 0; i < p.length; i += 3) {
-    if (p[i + 1] > bodyTop + 0.05 && isInterior(p[i], p[i + 2])) {
-      const ci = Math.min(Math.max(Math.floor(p[i] - mn[0]), 0), widthStuds - 1);
-      const cj = Math.min(Math.max(Math.floor(p[i + 2] - mn[2]), 0), depthStuds - 1);
-      cells.add(`${ci},${cj}`);
+  const boundaryStuds = [];
+  const onGrid = v => Math.abs(v - Math.round(v)) < 0.05;
+  for (const g of groups.values()) {
+    const cx = g.reduce((s, t) => s + t[0], 0) / g.length;
+    const cz = g.reduce((s, t) => s + t[1], 0) / g.length;
+    if (onGrid(cx) || onGrid(cz)) {
+      boundaryStuds.push([+(cx + mn[0]).toFixed(2), +(cz + mn[2]).toFixed(2)]);
+      continue;
     }
+    const ci = Math.min(Math.max(Math.floor(cx), 0), widthStuds - 1);
+    const cj = Math.min(Math.max(Math.floor(cz), 0), depthStuds - 1);
+    cells.add(`${ci},${cj}`);
   }
   const studCells = [...cells].map(s => s.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   manifest.push({
@@ -77,6 +95,7 @@ for (const f of files) {
     depthStuds,
     bodyHeightPlates: Math.round(bodyTop / PLATE_H),
     studCells,
+    ...(boundaryStuds.length ? { boundaryStuds } : {}),
     centered: Math.abs(mn[0] + mx[0]) <= 0.05 && Math.abs(mn[2] + mx[2]) <= 0.05,
   });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'ui/workspace_page.dart';
 
@@ -15,13 +16,19 @@ final class BrickAssemblerApp extends StatelessWidget {
   const BrickAssemblerApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'Armador LEGO 3D',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorSchemeSeed: const Color(0xFF1E5AA8),
-          useMaterial3: true,
+  Widget build(BuildContext context) => ShadApp.custom(
+        theme: ShadThemeData(
+          brightness: Brightness.light,
+          colorScheme: const ShadZincColorScheme.light(),
+          radius: BorderRadius.circular(8),
         ),
-        home: const WorkspacePage(),
+        appBuilder: (context) => MaterialApp(
+          title: 'Armador LEGO 3D',
+          debugShowCheckedModeBanner: false,
+          theme: Theme.of(context),
+          localizationsDelegates: const [GlobalShadLocalizations.delegate],
+          builder: (context, child) => ShadAppBuilder(child: child!),
+          home: const WorkspacePage(),
+        ),
       );
 }

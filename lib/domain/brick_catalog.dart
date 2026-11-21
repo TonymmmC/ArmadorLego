@@ -6,7 +6,9 @@ enum BrickCategory {
   plates('Plates'),
   tiles('Tiles'),
   slopes('Pendientes'),
-  round('Redondas');
+  round('Redondas'),
+  special('Especiales'),
+  nature('Naturaleza');
 
   const BrickCategory(this.label);
 
@@ -14,7 +16,7 @@ enum BrickCategory {
 }
 
 /// Forma vista desde arriba. Solo la usa el icono del catalogo.
-enum BrickShape { box, tile, slope, round }
+enum BrickShape { box, tile, slope, round, window, plant, animal }
 
 /// Tipo de pieza del catalogo. El `id` es el numero de pieza LDraw.
 final class BrickType {
@@ -100,18 +102,67 @@ abstract final class BrickCatalog {
     BrickType(id: '3034', name: 'Plate 2x8', width: 8, depth: 2, heightPlates: 1, category: BrickCategory.plates),
     BrickType(id: '3031', name: 'Plate 4x4', width: 4, depth: 4, heightPlates: 1, category: BrickCategory.plates),
     BrickType(id: '3958', name: 'Plate 6x6', width: 6, depth: 6, heightPlates: 1, category: BrickCategory.plates),
+    BrickType(id: '3460', name: 'Plate 1x8', width: 8, depth: 1, heightPlates: 1, category: BrickCategory.plates),
+    BrickType(id: '3832', name: 'Plate 2x10', width: 10, depth: 2, heightPlates: 1, category: BrickCategory.plates),
+    BrickType(id: '3032', name: 'Plate 4x6', width: 6, depth: 4, heightPlates: 1, category: BrickCategory.plates),
+    BrickType(id: '3035', name: 'Plate 4x8', width: 8, depth: 4, heightPlates: 1, category: BrickCategory.plates),
+    BrickType(id: '3030', name: 'Plate 4x10', width: 10, depth: 4, heightPlates: 1, category: BrickCategory.plates),
+    BrickType(id: '3036', name: 'Plate 6x8', width: 8, depth: 6, heightPlates: 1, category: BrickCategory.plates),
+    BrickType(id: '41539', name: 'Plate 8x8', width: 8, depth: 8, heightPlates: 1, category: BrickCategory.plates),
     // Tiles: cara lisa, sin studs
     BrickType(id: '3070b', name: 'Tile 1x1', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.tiles, shape: BrickShape.tile, studCells: []),
     BrickType(id: '3069b', name: 'Tile 1x2', width: 2, depth: 1, heightPlates: 1, category: BrickCategory.tiles, shape: BrickShape.tile, studCells: []),
     BrickType(id: '3068b', name: 'Tile 2x2', width: 2, depth: 2, heightPlates: 1, category: BrickCategory.tiles, shape: BrickShape.tile, studCells: []),
+    BrickType(id: '63864', name: 'Tile 1x3', width: 3, depth: 1, heightPlates: 1, category: BrickCategory.tiles, shape: BrickShape.tile, studCells: []),
+    BrickType(id: '2431', name: 'Tile 1x4', width: 4, depth: 1, heightPlates: 1, category: BrickCategory.tiles, shape: BrickShape.tile, studCells: []),
+    BrickType(id: '6636', name: 'Tile 1x6', width: 6, depth: 1, heightPlates: 1, category: BrickCategory.tiles, shape: BrickShape.tile, studCells: []),
+    BrickType(id: '26603', name: 'Tile 2x3', width: 3, depth: 2, heightPlates: 1, category: BrickCategory.tiles, shape: BrickShape.tile, studCells: []),
+    BrickType(id: '87079', name: 'Tile 2x4', width: 4, depth: 2, heightPlates: 1, category: BrickCategory.tiles, shape: BrickShape.tile, studCells: []),
     // Pendientes: studs solo en la fila alta (j = 0, lado -z)
     BrickType(id: '3039', name: 'Pendiente 45 2x2', width: 2, depth: 2, heightPlates: 3, category: BrickCategory.slopes, shape: BrickShape.slope, studCells: [(0, 0), (1, 0)]),
     BrickType(id: '3040b', name: 'Pendiente 45 2x1', width: 1, depth: 2, heightPlates: 3, category: BrickCategory.slopes, shape: BrickShape.slope, studCells: [(0, 0)]),
     BrickType(id: '3298', name: 'Pendiente 33 3x2', width: 2, depth: 3, heightPlates: 3, category: BrickCategory.slopes, shape: BrickShape.slope, studCells: [(0, 0), (1, 0)]),
     BrickType(id: '3665', name: 'Pendiente invertida 2x1', width: 1, depth: 2, heightPlates: 3, category: BrickCategory.slopes, shape: BrickShape.slope, studCells: [(0, 0), (0, 1)]),
-    // Redondas
+    BrickType(id: '3038', name: 'Pendiente 45 2x3', width: 3, depth: 2, heightPlates: 3, category: BrickCategory.slopes, shape: BrickShape.slope, studCells: [(0, 0), (1, 0), (2, 0)]),
+    BrickType(id: '3037', name: 'Pendiente 45 2x4', width: 4, depth: 2, heightPlates: 3, category: BrickCategory.slopes, shape: BrickShape.slope, studCells: [(0, 0), (1, 0), (2, 0), (3, 0)]),
+    BrickType(id: '4286', name: 'Pendiente 33 3x1', width: 1, depth: 3, heightPlates: 3, category: BrickCategory.slopes, shape: BrickShape.slope, studCells: [(0, 0)]),
+    BrickType(id: '60481', name: 'Pendiente 65 2x1x2', width: 1, depth: 2, heightPlates: 6, category: BrickCategory.slopes, shape: BrickShape.slope, studCells: [(0, 0)]),
+    BrickType(id: '3660', name: 'Pendiente invertida 2x2', width: 2, depth: 2, heightPlates: 3, category: BrickCategory.slopes, shape: BrickShape.slope),
+    // Redondas y conos
     BrickType(id: '3062b', name: 'Ladrillo redondo 1x1', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.round, shape: BrickShape.round),
     BrickType(id: '4073', name: 'Plate redondo 1x1', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.round, shape: BrickShape.round),
+    BrickType(id: '3941', name: 'Ladrillo redondo 2x2', width: 2, depth: 2, heightPlates: 3, category: BrickCategory.round, shape: BrickShape.round),
+    BrickType(id: '4032', name: 'Plate redondo 2x2', width: 2, depth: 2, heightPlates: 1, category: BrickCategory.round, shape: BrickShape.round),
+    BrickType(id: '4589', name: 'Cono 1x1', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.round, shape: BrickShape.round),
+    // El stud del cono 2x2 cae entre celdas: no admite piezas encima en este grid.
+    BrickType(id: '3942', name: 'Cono 2x2x2', width: 2, depth: 2, heightPlates: 6, category: BrickCategory.round, shape: BrickShape.round, studCells: []),
+    // Especiales: altos, Technic, ventanas y puertas
+    BrickType(id: '3245a', name: 'Ladrillo 1x2x2', width: 2, depth: 1, heightPlates: 6, category: BrickCategory.special),
+    BrickType(id: '2453', name: 'Ladrillo 1x1x5', width: 1, depth: 1, heightPlates: 15, category: BrickCategory.special),
+    BrickType(id: '2454', name: 'Ladrillo 1x2x5', width: 2, depth: 1, heightPlates: 15, category: BrickCategory.special),
+    BrickType(id: '3700', name: 'Technic 1x2 con agujero', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.special),
+    BrickType(id: '3701', name: 'Technic 1x4 con agujeros', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.special),
+    BrickType(id: '3894', name: 'Technic 1x6 con agujeros', width: 6, depth: 1, heightPlates: 3, category: BrickCategory.special),
+    BrickType(id: '60592', name: 'Ventana 1x2x2', width: 2, depth: 1, heightPlates: 6, category: BrickCategory.special, shape: BrickShape.window),
+    BrickType(id: '60593', name: 'Ventana 1x2x3', width: 2, depth: 1, heightPlates: 9, category: BrickCategory.special, shape: BrickShape.window),
+    BrickType(id: '60594', name: 'Ventana 1x4x3', width: 4, depth: 1, heightPlates: 9, category: BrickCategory.special, shape: BrickShape.window),
+    BrickType(id: '60596', name: 'Marco de puerta 1x4x6', width: 4, depth: 1, heightPlates: 18, category: BrickCategory.special, shape: BrickShape.window),
+    // Naturaleza. Studs revisados en el .dat (primitivas stud*.dat), no por heuristica.
+    BrickType(id: '3742', name: 'Flor', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.plant, studCells: []),
+    BrickType(id: '35473', name: 'Flor 4x4', width: 4, depth: 4, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [(1, 1)]),
+    BrickType(id: '2423', name: 'Hojas 4x3', width: 3, depth: 4, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [(1, 0), (0, 1), (2, 1), (0, 2), (2, 2), (1, 3)]),
+    BrickType(id: '2417', name: 'Hojas 6x5', width: 5, depth: 6, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [(0, 0), (1, 0), (3, 0), (4, 0), (0, 1), (4, 1), (0, 2), (2, 2), (4, 2), (1, 3), (3, 3), (1, 4), (3, 4), (2, 5)]),
+    BrickType(id: '3470', name: 'Arbol ovalado', width: 4, depth: 4, heightPlates: 18, category: BrickCategory.nature, shape: BrickShape.plant, studCells: []),
+    BrickType(id: '3471', name: 'Pino', width: 4, depth: 4, heightPlates: 20, category: BrickCategory.nature, shape: BrickShape.plant, studCells: []),
+    BrickType(id: '3778', name: 'Arbol columnar', width: 5, depth: 5, heightPlates: 35, category: BrickCategory.nature, shape: BrickShape.plant, studCells: []),
+    BrickType(id: '33320', name: 'Rana', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
+    BrickType(id: '2546', name: 'Loro', width: 1, depth: 1, heightPlates: 9, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
+    BrickType(id: '30115', name: 'Serpiente', width: 1, depth: 5, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
+    BrickType(id: '11602', name: 'Gato', width: 2, depth: 2, heightPlates: 7, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
+    BrickType(id: '12888', name: 'Perro chihuahua', width: 1, depth: 2, heightPlates: 5, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
+    BrickType(id: '35757', name: 'Raton', width: 1, depth: 4, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
+    BrickType(id: '30103', name: 'Murcielago', width: 3, depth: 1, heightPlates: 5, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
+    BrickType(id: '12891', name: 'Gaviota', width: 3, depth: 3, heightPlates: 6, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
   ];
 
   static BrickType byId(String id) => all.firstWhere((type) => type.id == id);
@@ -129,9 +180,19 @@ abstract final class BrickPalette {
   static const black = BrickColor(0, 'Negro', 0x1B2A34);
   static const orange = BrickColor(25, 'Naranja', 0xD67923);
   static const grey = BrickColor(71, 'Gris claro', 0x969696);
+  static const darkGrey = BrickColor(72, 'Gris oscuro', 0x646464);
+  static const reddishBrown = BrickColor(70, 'Cafe', 0x5F3109);
+  static const tan = BrickColor(19, 'Tostado', 0xD7BA8C);
+  static const darkGreen = BrickColor(288, 'Verde oscuro', 0x00451A);
+  static const lime = BrickColor(27, 'Lima', 0xA5CA18);
+  static const brightPink = BrickColor(29, 'Rosado', 0xFF9ECD);
+  static const magenta = BrickColor(26, 'Magenta', 0x901F76);
+  static const mediumBlue = BrickColor(73, 'Celeste', 0x7396C8);
 
   static const List<BrickColor> all = [
-    red, blue, yellow, green, white, black, orange, grey,
+    red, orange, yellow, lime, green, darkGreen,
+    mediumBlue, blue, brightPink, magenta, reddishBrown, tan,
+    white, grey, darkGrey, black,
   ];
 
   static BrickColor byCode(int code) =>

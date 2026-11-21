@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../application/assembly_controller.dart';
 import '../domain/brick_catalog.dart';
@@ -7,7 +8,7 @@ import 'brick_icon.dart';
 import 'panel.dart';
 
 /// Catalogo de piezas y colores. Tambien es la papelera al arrastrar.
-final class PartsPanel extends StatelessWidget {
+final class PartsPanel extends StatefulWidget {
   const PartsPanel({
     super.key,
     required this.controller,
@@ -20,87 +21,326 @@ final class PartsPanel extends StatelessWidget {
   final GlobalKey trashKey;
 
   @override
-  Widget build(BuildContext context) => Listener(
-        onPointerDown: (_) => input.claimUi(),
-        child: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) {
-            final drag = controller.drag;
-            final isTrash = drag != null && !drag.isSpawn;
-            return SizedBox(
-              key: trashKey,
-              width: 230,
-              child: Stack(children: [
-                FloatingPanel(child: _content()),
-                if (isTrash) const Positioned.fill(child: _TrashOverlay()),
-              ]),
-            );
-          },
-        ),
-      );
-
-  Widget _content() => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _Brand(),
-          const SizedBox(height: 16),
-          const PanelLabel('Piezas'),
-          for (final type in BrickCatalog.all) _PartTile(type, controller, input),
-          const SizedBox(height: 12),
-          const PanelLabel('Color'),
-          _ColorGrid(controller),
-        ],
-      );
+  State<PartsPanel> createState() => _PartsPanelState();
 }
 
-final class _Brand extends StatelessWidget {
-  const _Brand();
+final class _PartsPanelState extends State<PartsPanel> {
+  late BrickCategory _category = widget.controller.selectedType.category;
 
   @override
-  Widget build(BuildContext context) => const Column(
+  Widget build(BuildContext context) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    return SizedBox(
+      key: widget.trashKey,
+      width: 280,
+      child: Stack(children: [
+        FloatingPanel(
+          onClaim: widget.input.claimUi,
+          child: ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) => Column(children: [
+              const _Header(),
+              Divider(color: scheme.border),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: _CategoryTabs(
+                  selected: _category,
+                  onChanged: (value) => setState(() => _category = value),
+                ),
+              ),
+              Expanded(child: _PartsGrid(
+                category: _category,
+                controller: widget.controller,
+                input: widget.input,
+              )),
+              Divider(color: scheme.border),
+              _ColorSection(widget.controller),
+            ]),
+          ),
+        ),
+        Positioned.fill(
+          child: ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) {
+              final drag = widget.controller.drag;
+              return IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: drag != null && !drag.isSpawn ? 1 : 0,
+                  duration: const Duration(milliseconds: 140),
+                  child: const _TrashOverlay(),
+                ),
+              );
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Un divisor de 1px sin margen.
+final class Divider extends StatelessWidget {
+  const Divider({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: color));
+}
+
+final class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Armador LEGO 3D',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-          SizedBox(height: 2),
+              style: theme.textTheme.large.copyWith(
+                  fontSize: 17, fontWeight: FontWeight.w600, height: 1.2)),
+          const SizedBox(height: 3),
           Text('Arrastra una pieza a la placa',
-              style: TextStyle(fontSize: 12, color: Color(0xFF6B7480))),
+              style: theme.mutedText.copyWith(fontSize: 13)),
         ],
-      );
+        ),
+      ),
+    );
+  }
 }
 
-final class _PartTile extends StatelessWidget {
-  const _PartTile(this.type, this.controller, this.input);
+/// Selector segmentado de categorias, estilo `Tabs` de shadcn.
+final class _CategoryTabs extends StatelessWidget {
+  const _CategoryTabs({required this.selected, required this.onChanged});
 
-  final BrickType type;
+  final BrickCategory selected;
+  final ValueChanged<BrickCategory> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: scheme.muted,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Wrap(spacing: 2, runSpacing: 2, children: [
+        for (final category in BrickCategory.values)
+          _CategoryChip(
+            label: category.label,
+            selected: category == selected,
+            onTap: () => onChanged(category),
+          ),
+      ]),
+    );
+  }
+}
+
+final class _CategoryChip extends StatefulWidget {
+  const _CategoryChip(
+      {required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_CategoryChip> createState() => _CategoryChipState();
+}
+
+final class _CategoryChipState extends State<_CategoryChip> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final scheme = theme.colorScheme;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: widget.selected ? scheme.background : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(6),
+            boxShadow: widget.selected
+                ? const [
+                    BoxShadow(
+                        color: Color(0x14000000),
+                        blurRadius: 2,
+                        offset: Offset(0, 1)),
+                  ]
+                : null,
+          ),
+          child: Text(
+            widget.label,
+            style: theme.textTheme.small.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: widget.selected || _hover
+                  ? scheme.foreground
+                  : scheme.mutedForeground,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _PartsGrid extends StatelessWidget {
+  const _PartsGrid({
+    required this.category,
+    required this.controller,
+    required this.input,
+  });
+
+  final BrickCategory category;
   final AssemblyController controller;
   final ViewportInput input;
 
   @override
   Widget build(BuildContext context) {
-    final selected = controller.selectedType == type;
+    final types = BrickCatalog.inCategory(category);
+    final color = Color(controller.selectedColor.argb);
+    return CustomScrollView(
+      key: PageStorageKey(category),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: 104,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => _PartCard(
+                type: types[index],
+                color: color,
+                selected: controller.selectedType == types[index],
+                controller: controller,
+                input: input,
+              ),
+              childCount: types.length,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+final class _PartCard extends StatefulWidget {
+  const _PartCard({
+    required this.type,
+    required this.color,
+    required this.selected,
+    required this.controller,
+    required this.input,
+  });
+
+  final BrickType type;
+  final Color color;
+  final bool selected;
+  final AssemblyController controller;
+  final ViewportInput input;
+
+  @override
+  State<_PartCard> createState() => _PartCardState();
+}
+
+final class _PartCardState extends State<_PartCard> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final scheme = theme.colorScheme;
+    final type = widget.type;
+    final selected = widget.selected;
+    final bricksTall = type.heightPlates > 3 ? type.heightPlates / 3 : 0.0;
     return MouseRegion(
       cursor: SystemMouseCursors.grab,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      // Pointer down crudo: la pieza se arrastra a la escena sin soltar.
       child: Listener(
         onPointerDown: (_) {
-          controller.selectType(type);
-          input.armSpawn();
+          widget.controller.selectType(type);
+          widget.input.armSpawn();
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          margin: const EdgeInsets.only(bottom: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFEFF3F8) : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+            color: _hover && !selected ? scheme.muted.withValues(alpha: 0.6) : scheme.card,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected ? scheme.foreground : scheme.border,
+              width: selected ? 1.5 : 1,
+            ),
           ),
-          child: Row(children: [
-            BrickIcon(type: type, color: Color(controller.selectedColor.argb)),
-            const SizedBox(width: 10),
-            Expanded(child: Text(type.name, style: const TextStyle(fontSize: 13))),
-            Text(type.id,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF9AA3AE))),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+          child: Stack(children: [
+            Column(children: [
+              Expanded(
+                child: Center(
+                  child: BrickIcon(
+                      type: type,
+                      color: widget.color,
+                      size: const Size(96, 50)),
+                ),
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                width: double.infinity,
+                child: Text(
+                  type.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.small.copyWith(
+                      fontSize: 12, fontWeight: FontWeight.w500, height: 1.2),
+                ),
+              ),
+              const SizedBox(height: 1),
+              SizedBox(
+                width: double.infinity,
+                child: Text(
+                  type.id,
+                  style: theme.mutedText.copyWith(
+                    fontFamily: 'packages/shadcn_ui/GeistMono',
+                    fontSize: 10.5,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ]),
+            if (bricksTall > 0)
+              Positioned(
+                right: 0,
+                top: 0,
+                child: Text(
+                  'x${bricksTall.round()}',
+                  style: theme.mutedText.copyWith(
+                    fontFamily: 'packages/shadcn_ui/GeistMono',
+                    fontSize: 10.5,
+                  ),
+                ),
+              ),
           ]),
         ),
       ),
@@ -108,25 +348,47 @@ final class _PartTile extends StatelessWidget {
   }
 }
 
-final class _ColorGrid extends StatelessWidget {
-  const _ColorGrid(this.controller);
+final class _ColorSection extends StatelessWidget {
+  const _ColorSection(this.controller);
 
   final AssemblyController controller;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final color in BrickPalette.all)
-            Tooltip(
-              message: color.name,
-              child: GestureDetector(
-                onTap: () => controller.selectColor(color),
-                child: _Swatch(color, selected: controller.selectedColor == color),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              const PanelLabel('Color'),
+              const Spacer(),
+              Text(
+                controller.selectedColor.name,
+                style: ShadTheme.of(context).mutedText.copyWith(fontSize: 12),
               ),
+            ]),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final color in BrickPalette.all)
+                  ShadTooltip(
+                    builder: (_) => Text(color.name),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => controller.selectColor(color),
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: _Swatch(
+                            color, selected: controller.selectedColor == color),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-        ],
+          ],
+        ),
       );
 }
 
@@ -137,39 +399,67 @@ final class _Swatch extends StatelessWidget {
   final bool selected;
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        width: 40,
-        height: 26,
-        decoration: BoxDecoration(
-          color: Color(color.argb),
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(
-            color: selected ? const Color(0xFF1B2A34) : const Color(0x22000000),
-            width: selected ? 2.5 : 1,
-          ),
+  Widget build(BuildContext context) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      width: 26,
+      height: 26,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? scheme.foreground : const Color(0x00000000),
+          width: 1.5,
         ),
-      );
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Color(color.argb),
+          border: Border.all(color: const Color(0x1F000000)),
+        ),
+      ),
+    );
+  }
 }
 
 final class _TrashOverlay extends StatelessWidget {
   const _TrashOverlay();
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xEEFFEBEE),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE53935), width: 2),
-        ),
-        child: const Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.delete_outline, color: Color(0xFFE53935), size: 36),
-            SizedBox(height: 6),
-            Text('Suelta aqui para quitar',
-                style: TextStyle(
-                    color: Color(0xFFB71C1C), fontWeight: FontWeight.w600)),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final scheme = theme.colorScheme;
+    return DefaultTextStyle.merge(
+      style: TextStyle(color: scheme.foreground),
+      child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.background.withValues(alpha: 0.985),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.destructive, width: 1.5),
+      ),
+      child: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: scheme.foreground,
+            ),
+            child: Icon(LucideIcons.trash2, size: 22, color: scheme.background),
+          ),
+          const SizedBox(height: 14),
+          Text('Suelta aqui para quitar',
+              style: theme.textTheme.small
+                  .copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text('Tambien se quitan las piezas de encima',
+              style: theme.mutedText.copyWith(fontSize: 12)),
+        ]),
+      ),
+      ),
+    );
+  }
 }

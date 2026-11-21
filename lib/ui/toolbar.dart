@@ -1,46 +1,116 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../application/assembly_controller.dart';
 import 'panel.dart';
 
-/// Deshacer, rehacer, vaciar y ayuda. Muestra el conteo de piezas.
+/// Deshacer, rehacer, vaciar, sonido y ayuda. Muestra el conteo de piezas.
 final class Toolbar extends StatelessWidget {
   const Toolbar({
     super.key,
     required this.controller,
+    required this.soundEnabled,
+    required this.helpVisible,
     required this.onToggleHelp,
     required this.onClaim,
+    required this.onDone,
   });
 
   final AssemblyController controller;
+  final ValueNotifier<bool> soundEnabled;
+  final bool helpVisible;
   final VoidCallback onToggleHelp;
   final VoidCallback onClaim;
 
-  @override
-  Widget build(BuildContext context) => Listener(
-        onPointerDown: (_) => onClaim(),
-        child: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => FloatingPanel(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text('${controller.assembly.brickCount} piezas',
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
-              _button(Icons.undo, 'Deshacer (Ctrl+Z)',
-                  controller.canUndo ? controller.undo : null),
-              _button(Icons.redo, 'Rehacer (Ctrl+Y)',
-                  controller.canRedo ? controller.redo : null),
-              _button(Icons.delete_sweep_outlined, 'Vaciar la placa',
-                  controller.assembly.brickCount > 0 ? controller.clearAll : null),
-              _button(Icons.help_outline, 'Controles', onToggleHelp),
-            ]),
+  /// Tras cada accion: devuelve el foco a la escena para el teclado.
+  final VoidCallback onDone;
+
+  Future<void> _confirmClear(BuildContext context) async {
+    final confirmed = await showShadDialog<bool>(
+      context: context,
+      builder: (context) => ShadDialog.alert(
+        title: const Text('Vaciar la placa?'),
+        description: const Text(
+            'Se quitan todas las piezas. Puedes recuperarlas con Deshacer.'),
+        actions: [
+          ShadButton.outline(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
           ),
+          ShadButton.destructive(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Vaciar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) controller.clearAll();
+    onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) => FloatingPanel(
+        onClaim: onClaim,
+        padding: const EdgeInsets.all(6),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([controller, soundEnabled]),
+          builder: (context, _) {
+            final theme = ShadTheme.of(context);
+            final count = controller.assembly.brickCount;
+            return Row(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 6, right: 8),
+                child: ShadBadge.outline(
+                  child: Text('$count ${count == 1 ? 'pieza' : 'piezas'}'),
+                ),
+              ),
+              SizedBox(
+                height: 20,
+                child: ColoredBox(
+                  color: theme.colorScheme.border,
+                  child: const SizedBox(width: 1),
+                ),
+              ),
+              const SizedBox(width: 6),
+              _action(LucideIcons.undo2, 'Deshacer  Ctrl+Z',
+                  controller.canUndo ? controller.undo : null),
+              _action(LucideIcons.redo2, 'Rehacer  Ctrl+Y',
+                  controller.canRedo ? controller.redo : null),
+              _action(LucideIcons.trash2, 'Vaciar la placa',
+                  count > 0 ? () => _confirmClear(context) : null),
+              _action(
+                  soundEnabled.value ? LucideIcons.volume2 : LucideIcons.volumeX,
+                  soundEnabled.value ? 'Silenciar' : 'Activar sonido',
+                  () => soundEnabled.value = !soundEnabled.value),
+              _action(LucideIcons.circleHelp, 'Controles', onToggleHelp,
+                  active: helpVisible),
+            ]);
+          },
         ),
       );
 
-  static Widget _button(IconData icon, String tip, VoidCallback? onPressed) =>
-      IconButton(icon: Icon(icon), tooltip: tip, onPressed: onPressed);
+  Widget _action(IconData icon, String tip, VoidCallback? onPressed,
+          {bool active = false}) =>
+      Padding(
+        padding: const EdgeInsets.only(left: 2),
+        child: ShadTooltip(
+          builder: (_) => Text(tip),
+          child: Builder(builder: (context) {
+            final scheme = ShadTheme.of(context).colorScheme;
+            return ShadIconButton.ghost(
+              width: 32,
+              height: 32,
+              iconSize: 16,
+              icon: Icon(icon),
+              backgroundColor: active ? scheme.accent : null,
+              onPressed: onPressed == null
+                  ? null
+                  : () {
+                      onPressed();
+                      onDone();
+                    },
+            );
+          }),
+        ),
+      );
 }
