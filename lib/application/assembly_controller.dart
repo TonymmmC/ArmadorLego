@@ -88,18 +88,21 @@ final class AssemblyController extends ChangeNotifier {
     _emit(AssemblyEvent.picked);
   }
 
-  void beginSpawn() {
+  /// Pieza nueva del tipo y color elegidos. En el modo de colocacion
+  /// continua nace girada como la anterior y sin sonido: es solo la guia.
+  void beginSpawn({int quarterTurns = 0, bool silent = false}) {
     final brick = PlacedBrick(
       id: assembly.allocateId(),
       type: _selectedType,
       color: _selectedColor,
       origin: GridPos.zero,
+      quarterTurns: quarterTurns,
     );
     _update(() => _drag = DragSession(
           group: DragGroup(anchorId: brick.id, members: [brick]),
           isSpawn: true,
         ));
-    _emit(AssemblyEvent.picked);
+    if (!silent) _emit(AssemblyEvent.picked);
   }
 
   /// `anchorTargets` son origenes candidatos del ancla, en orden de

@@ -4,17 +4,23 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
 import '../application/assembly_controller.dart';
+import '../domain/brick_catalog.dart';
 import '../domain/grid.dart';
 import '../domain/placed_brick.dart';
 import '../rendering/brick_scene.dart';
 import 'camera_rig.dart';
 
-enum _Mode { idle, pressingBrick, draggingBrick, orbiting, panning }
+enum _Mode { idle, pressingBrick, draggingBrick, orbiting, panning, stampPress }
 
 /// Traduce mouse, tactil y teclado a camara y casos de uso.
 ///
 /// Esquema tipo constructor (LEGO Digital Designer, Bricklink Studio):
 /// arrastrar pieza la mueve, arrastrar vacio gira, boton derecho desplaza.
+///
+/// Colocacion continua: un clic en una pieza del panel la deja elegida. La
+/// pieza guia sigue al cursor y cada clic en la escena coloca una copia.
+/// Arrastrar sigue girando la camara. Esc, clic derecho o otro clic en la
+/// misma pieza del panel terminan el modo.
 final class ViewportInput {
   ViewportInput(this._controller, this.rig, {required this.isOverTrash});
 
@@ -40,8 +46,29 @@ final class ViewportInput {
 
   bool _uiClaimed = false;
 
+  /// True mientras dura la colocacion continua. La UI muestra la pista.
+  final ValueNotifier<bool> stamping = ValueNotifier(false);
+  int _stampTurns = 0;
+  bool _reclickedStampType = false;
+  bool _middlePressed = false;
+  Offset _lastGlobal = Offset.zero;
+
   /// El panel de piezas arma un spawn; el siguiente pointer down lo usa.
-  void armSpawn() => _spawnArmed = true;
+  /// Si el clic termina sin arrastrar, empieza la colocacion continua.
+  void pickFromPanel(BrickType type) {
+    _reclickedStampType =
+        stamping.value && _controller.selectedType == type;
+    if (_mode == _Mode.idle) _controller.cancelDrag();
+    _controller.selectType(type);
+    _spawnArmed = true;
+  }
+
+  void stopStamping() {
+    if (!stamping.value) return;
+    stamping.value = false;
+    _stampTurns = 0;
+    if (_mode == _Mode.idle) _controller.cancelDrag();
+  }
 
   /// Un panel de la UI recibio el clic: la escena no lo usa para la camara.
   void claimUi() => _uiClaimed = true;
@@ -52,10 +79,13 @@ final class ViewportInput {
     if (claimedByUi || _mode != _Mode.idle || scene == null) return;
     _pointer = event.pointer;
     _downAt = _lastAt = event.localPosition;
+    _middlePressed = event.buttons & kMiddleMouseButton != 0;
     if (event.buttons & (kSecondaryButton | kMiddleMouseButton) != 0) {
       _mode = _Mode.panning;
     } else if (_spawnArmed) {
       _startSpawn(event.localPosition);
+    } else if (stamping.value) {
+      _mode = _Mode.stampPress;
     } else {
       _pressAt(event.localPosition);
     }
@@ -65,9 +95,12 @@ final class ViewportInput {
     if (event.pointer != _pointer) return;
     final delta = event.localPosition - _lastAt;
     _lastAt = event.localPosition;
+    _lastGlobal = event.position;
     switch (_mode) {
+      case _Mode.stampPress:
+        if (_movedPastThreshold) _mode = _Mode.orbiting;
       case _Mode.pressingBrick:
-        if ((_lastAt - _downAt).distance > _dragThreshold) _startMove();
+        if (_movedPastThreshold) _startMove();
       case _Mode.draggingBrick:
         _dragAt(_lastAt);
       case _Mode.orbiting:
@@ -81,14 +114,30 @@ final class ViewportInput {
 
   void onPointerHover(PointerHoverEvent event) {
     _lastAt = event.localPosition;
-    if (_mode == _Mode.idle) _updateHover(event.localPosition);
+    _lastGlobal = event.position;
+    if (_mode == _Mode.idle) _hoverAt(event.localPosition);
   }
 
   void onPointerUp(PointerUpEvent event) {
     if (event.pointer != _pointer) return;
-    if (_mode == _Mode.draggingBrick) _finishDrag(event.position);
+    _lastGlobal = event.position;
+    final wasClick = !_movedPastThreshold;
+    switch (_mode) {
+      case _Mode.draggingBrick:
+        _finishDrag(event.position, wasClick: wasClick);
+      case _Mode.stampPress:
+        _stampAt(event.localPosition);
+      case _Mode.panning:
+        if (wasClick && _middlePressed) {
+          _copyBrickAt(event.localPosition);
+        } else if (wasClick) {
+          stopStamping();
+        }
+      default:
+        break;
+    }
     _reset();
-    _updateHover(event.localPosition);
+    _hoverAt(event.localPosition);
   }
 
   void onPointerCancel(PointerCancelEvent event) {
@@ -109,15 +158,16 @@ final class ViewportInput {
     final command = keys.isControlPressed || keys.isMetaPressed;
     final key = event.logicalKey;
     if (command && key == LogicalKeyboardKey.keyZ) {
-      keys.isShiftPressed ? _controller.redo() : _controller.undo();
+      _withoutGuide(keys.isShiftPressed ? _controller.redo : _controller.undo);
     } else if (command && key == LogicalKeyboardKey.keyY) {
-      _controller.redo();
+      _withoutGuide(_controller.redo);
     } else if (key == LogicalKeyboardKey.keyR) {
       _rotate(turns: keys.isShiftPressed ? 3 : 1);
     } else if (key == LogicalKeyboardKey.delete ||
         key == LogicalKeyboardKey.backspace) {
       _removeHovered();
     } else if (key == LogicalKeyboardKey.escape) {
+      stopStamping();
       _controller.cancelDrag();
       _reset();
     } else if (key == LogicalKeyboardKey.keyF) {
@@ -141,9 +191,48 @@ final class ViewportInput {
     _mode = _Mode.pressingBrick;
   }
 
+  bool get _movedPastThreshold => (_lastAt - _downAt).distance > _dragThreshold;
+
+  /// Sin boton apretado: en colocacion continua mueve la guia; si no,
+  /// resalta la pieza bajo el cursor.
+  void _hoverAt(Offset position) {
+    if (!stamping.value) {
+      _updateHover(position);
+      return;
+    }
+    if (isOverTrash(_lastGlobal)) {
+      _controller.cancelDrag();
+      return;
+    }
+    if (_controller.drag == null) {
+      _controller.beginSpawn(quarterTurns: _stampTurns, silent: true);
+    }
+    _grabDelta = vm.Vector2.zero();
+    _dragAt(position);
+  }
+
+  /// Clic sin arrastre en colocacion continua: fija una copia de la guia.
+  void _stampAt(Offset position) {
+    if (_controller.drag == null) {
+      _controller.beginSpawn(quarterTurns: _stampTurns, silent: true);
+    }
+    _grabDelta = vm.Vector2.zero();
+    _dragAt(position);
+    _controller.endDrag();
+  }
+
+  /// Deshacer no corre con una pieza en el aire: se quita la guia antes.
+  void _withoutGuide(VoidCallback action) {
+    if (_mode != _Mode.idle) return;
+    _controller.cancelDrag();
+    action();
+    _hoverAt(_lastAt);
+  }
+
   void _startSpawn(Offset position) {
     _spawnArmed = false;
-    _controller.beginSpawn();
+    if (!_reclickedStampType) _stampTurns = 0;
+    _controller.beginSpawn(quarterTurns: _stampTurns);
     _grabDelta = vm.Vector2.zero();
     _mode = _Mode.draggingBrick;
     _dragAt(position);
@@ -266,8 +355,13 @@ final class ViewportInput {
         vm.Vector2(normal.x * half.x, normal.y * half.y);
   }
 
-  void _finishDrag(Offset globalPosition) {
+  void _finishDrag(Offset globalPosition, {required bool wasClick}) {
     final drag = _controller.drag;
+    if (drag != null && drag.isSpawn && wasClick && isOverTrash(globalPosition)) {
+      _controller.cancelDrag();
+      _reclickedStampType ? stopStamping() : _startStamping();
+      return;
+    }
     if (drag != null && isOverTrash(globalPosition)) {
       _controller.cancelDrag();
       if (!drag.isSpawn) _controller.removeStack(drag.group.anchorId);
@@ -276,7 +370,26 @@ final class ViewportInput {
     _controller.endDrag();
   }
 
+  /// Clic con la rueda sobre una pieza: copia su tipo, color y giro, y deja
+  /// lista la colocacion continua. Es el cuentagotas de los constructores.
+  void _copyBrickAt(Offset position) {
+    final id = _pick(position, ignore: _controller.draggedIds)?.brickId;
+    final brick = id == null ? null : _controller.assembly.brickById(id);
+    if (brick == null) return;
+    _controller.cancelDrag();
+    _controller.selectType(brick.type);
+    _controller.selectColor(brick.color);
+    _stampTurns = brick.quarterTurns;
+    _startStamping();
+  }
+
+  void _startStamping() {
+    stamping.value = true;
+    _controller.setHovered(null);
+  }
+
   void _rotate({required int turns}) {
+    if (stamping.value) _stampTurns = (_stampTurns + turns) % 4;
     if (_controller.drag != null) {
       for (var i = 0; i < turns; i++) {
         _controller.rotateDrag();

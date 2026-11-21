@@ -26,6 +26,30 @@ final class PartsPanel extends StatefulWidget {
 
 final class _PartsPanelState extends State<PartsPanel> {
   late BrickCategory _category = widget.controller.selectedType.category;
+  late BrickType _lastSelected = widget.controller.selectedType;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_followSelection);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_followSelection);
+    super.dispose();
+  }
+
+  /// El cuentagotas puede elegir una pieza de otra categoria: el panel la
+  /// muestra.
+  void _followSelection() {
+    final selected = widget.controller.selectedType;
+    if (selected == _lastSelected) return;
+    _lastSelected = selected;
+    if (selected.category != _category) {
+      setState(() => _category = selected.category);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -280,10 +304,7 @@ final class _PartCardState extends State<_PartCard> {
       onExit: (_) => setState(() => _hover = false),
       // Pointer down crudo: la pieza se arrastra a la escena sin soltar.
       child: Listener(
-        onPointerDown: (_) {
-          widget.controller.selectType(type);
-          widget.input.armSpawn();
-        },
+        onPointerDown: (_) => widget.input.pickFromPanel(type),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           decoration: BoxDecoration(

@@ -20,6 +20,9 @@ No hay un boton de "armar": el ensamblaje es manual, pieza por pieza.
 | `Ctrl+Z` / `Ctrl+Y` | Deshacer / rehacer |
 | `Esc` | Cancelar el arrastre |
 
+- Colocar varias: clic (sin arrastrar) en una pieza del panel. La guia sigue al cursor y cada clic coloca una copia. Esc, clic derecho u otro clic en la misma pieza terminan.
+- Copiar pieza y color: clic con la rueda sobre una pieza de la escena.
+
 ## Arquitectura
 
 Capas con dependencias en un solo sentido. El dominio no conoce Flutter ni el motor 3D.

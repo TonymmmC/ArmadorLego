@@ -144,7 +144,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           right: 0,
           bottom: 20,
           child: IgnorePointer(
-            child: Center(child: DragHint(controller: _controller)),
+            child: Center(child: DragHint(controller: _controller, stamping: _input.stamping)),
           ),
         ),
       ];

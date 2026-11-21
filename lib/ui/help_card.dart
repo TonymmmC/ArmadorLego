@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -17,6 +18,12 @@ final class HelpCard extends StatelessWidget {
     ]),
     _Row(LucideIcons.rotate3d, 'Girar camara (arrastrar el vacio)', [
       [_MouseChip(_MouseButton.left), _IconChip(LucideIcons.move)],
+    ]),
+    _Row(LucideIcons.stamp, 'Colocar varias (clic en el panel)', [
+      [_MouseChip(_MouseButton.left)],
+    ]),
+    _Row(LucideIcons.pipette, 'Copiar pieza y color', [
+      [_MouseChip(_MouseButton.wheel)],
     ]),
     _Row(LucideIcons.hand, 'Desplazar camara', [
       [_MouseChip(_MouseButton.right), _IconChip(LucideIcons.move)],
@@ -38,7 +45,7 @@ final class HelpCard extends StatelessWidget {
       [Kbd('Ctrl'), Kbd('Z')],
       [Kbd('Ctrl'), Kbd('Y')],
     ]),
-    _Row(LucideIcons.circleX, 'Cancelar arrastre', [
+    _Row(LucideIcons.circleX, 'Cancelar / terminar', [
       [Kbd('Esc')],
     ]),
   ];
@@ -290,18 +297,20 @@ final class _MousePainter extends CustomPainter {
 
 /// Pista contextual durante el arrastre.
 final class DragHint extends StatelessWidget {
-  const DragHint({super.key, required this.controller});
+  const DragHint({super.key, required this.controller, required this.stamping});
 
   final AssemblyController controller;
+  final ValueListenable<bool> stamping;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
+        listenable: Listenable.merge([controller, stamping]),
         builder: (context, _) {
           final theme = ShadTheme.of(context);
           final scheme = theme.colorScheme;
           final drag = controller.drag;
-          final visible = drag != null && drag.isVisible;
+          final isStamping = stamping.value;
+          final visible = isStamping || (drag != null && drag.isVisible);
           final valid = drag?.placement.isValid ?? true;
           return AnimatedOpacity(
             opacity: visible ? 1 : 0,
@@ -322,9 +331,11 @@ final class DragHint extends StatelessWidget {
                 ],
               ),
               child: Text(
-                valid
-                    ? 'R rota  ·  Esc cancela  ·  suelta en el panel para quitar'
-                    : 'No encaja aqui',
+                !valid
+                    ? 'No encaja aqui'
+                    : isStamping
+                        ? 'Clic coloca  ·  R rota  ·  Esc o clic derecho termina'
+                        : 'R rota  ·  Esc cancela  ·  suelta en el panel para quitar',
                 style: theme.textTheme.small.copyWith(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
