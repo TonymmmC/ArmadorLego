@@ -21,6 +21,20 @@ final class PlacementSolver {
 
   final Assembly assembly;
 
+  /// Prueba los origenes en orden y devuelve el primero valido.
+  ///
+  /// El primero es el encaje normal, alineado a celdas. Los siguientes van
+  /// corridos medio stud: solo sirven sobre studs centrales (cono 2x2).
+  Placement solveFirstValid(DragGroup group, List<GridPos> targets) {
+    Placement? first;
+    for (final target in targets) {
+      final placement = solve(group, target);
+      if (placement.isValid) return placement;
+      first ??= placement;
+    }
+    return first!;
+  }
+
   /// `target` es el origen deseado del ancla. Su `y` es la altura preferida.
   Placement solve(DragGroup group, GridPos target) {
     final ignored = group.ids;

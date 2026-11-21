@@ -44,10 +44,13 @@ final class BrickScene {
     _three.camera = three.PerspectiveCamera(
         42, _three.width / _three.height, 0.1, 400);
     _addLights();
-    await _parts.load([
-      for (final type in BrickCatalog.all) type.id,
-      baseplatePart,
-    ]);
+    await _parts.load(
+      [for (final type in BrickCatalog.all) type.id, baseplatePart],
+      keepOrigin: {
+        for (final type in BrickCatalog.all)
+          if (type.meshAtOrigin) type.id,
+      },
+    );
     _addBaseplate();
     sync();
   }
@@ -165,10 +168,10 @@ final class BrickScene {
 
   bool _onBaseplate(vm.Vector3 p) {
     final box = AssemblyController.baseplateBox;
-    return p.x >= box.min.x &&
-        p.x <= box.max.x &&
-        p.z >= box.min.z &&
-        p.z <= box.max.z;
+    return p.x >= box.min.x / 2 &&
+        p.x <= box.max.x / 2 &&
+        p.z >= box.min.z / 2 &&
+        p.z <= box.max.z / 2;
   }
 
   static vm.Vector3 _toVm(three.Vector3 v) => vm.Vector3(v.x, v.y, v.z);
@@ -215,9 +218,9 @@ final class _BrickVisual {
 
   /// Centro de la base de la pieza en coordenadas de mundo.
   static vm.Vector3 worldPositionOf(PlacedBrick brick) => vm.Vector3(
-        brick.origin.x + brick.spanX / 2,
+        brick.origin.x / 2 + brick.spanX / 2,
         brick.origin.y * LegoUnits.plateHeight,
-        brick.origin.z + brick.spanZ / 2,
+        brick.origin.z / 2 + brick.spanZ / 2,
       );
 
   /// El grid gira (x, z) -> (-z, x); en three.js eso es un yaw negativo.

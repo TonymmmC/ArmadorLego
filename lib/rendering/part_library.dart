@@ -14,10 +14,14 @@ final class PartLibrary {
   three.BufferGeometry geometryOf(BrickType type) => _geometries[type.id]!;
 
   /// Carga en paralelo: con 80 piezas, una por una tarda varios segundos.
-  Future<void> load(Iterable<String> partIds) async {
+  ///
+  /// `keepOrigin` lista las piezas cuya malla se ancla en el origen LDraw
+  /// (plantas y animales) en vez de centrar su caja.
+  Future<void> load(Iterable<String> partIds, {Set<String> keepOrigin = const {}}) async {
     final ids = partIds.toList();
     final geometries = await Future.wait([
-      for (final id in ids) _loadGeometry('assets/parts/$id.glb'),
+      for (final id in ids)
+        _loadGeometry('assets/parts/$id.glb', center: !keepOrigin.contains(id)),
     ]);
     for (var k = 0; k < ids.length; k++) {
       _geometries[ids[k]] = geometries[k];
@@ -26,13 +30,14 @@ final class PartLibrary {
 
   three.BufferGeometry? geometryById(String id) => _geometries[id];
 
-  static Future<three.BufferGeometry> _loadGeometry(String asset) async {
+  static Future<three.BufferGeometry> _loadGeometry(String asset,
+      {required bool center}) async {
     final data = await three.GLTFLoader().fromAsset(asset);
     three.BufferGeometry? geometry;
     data!.scene.traverse((node) {
       if (node is three.Mesh && geometry == null) geometry = node.geometry;
     });
-    return _centerFootprint(geometry!);
+    return center ? _centerFootprint(geometry!) : geometry!;
   }
 
   /// Algunas piezas LDraw (pendientes) traen el origen corrido un stud.

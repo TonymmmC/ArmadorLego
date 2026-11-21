@@ -18,7 +18,7 @@ final class BuildEdit {
 final class Assembly {
   Assembly({required this.baseplate});
 
-  /// Huella de la placa base en studs. La superficie esta en y = 0.
+  /// Huella de la placa base en medios studs. La superficie esta en y = 0.
   final GridBox baseplate;
   final Map<BrickId, PlacedBrick> _bricks = {};
   BrickId _nextId = 1;
@@ -54,7 +54,7 @@ final class Assembly {
 
   /// True si la pieza encaja en la placa base o en studs de otra pieza.
   bool isConnected(PlacedBrick candidate, Set<BrickId> ignored) {
-    if (candidate.origin.y == 0) return true;
+    if (candidate.origin.y == 0) return candidate.fitsBaseplateStuds();
     return _others(ignored).any((other) => _studContact(other, candidate));
   }
 

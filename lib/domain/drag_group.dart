@@ -25,11 +25,11 @@ final class DragGroup {
 
   /// Gira el grupo 90 grados sobre el centro aproximado del ancla.
   ///
-  /// El pivote cae en una esquina de celda, asi las esquinas giradas
-  /// siguen siendo enteras: (x, z) -> (px - (z - pz), pz + (x - px)).
+  /// El pivote cae en un punto par del grid de medios studs, asi el giro
+  /// conserva la paridad: (x, z) -> (px - (z - pz), pz + (x - px)).
   DragGroup rotatedQuarter() {
-    final pivotX = anchor.origin.x + anchor.spanX ~/ 2;
-    final pivotZ = anchor.origin.z + anchor.spanZ ~/ 2;
+    final pivotX = anchor.origin.x + 2 * (anchor.spanX ~/ 2);
+    final pivotZ = anchor.origin.z + 2 * (anchor.spanZ ~/ 2);
     return DragGroup(
       anchorId: anchorId,
       members: [

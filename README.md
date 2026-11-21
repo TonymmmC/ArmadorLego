@@ -95,7 +95,9 @@ Cada accion tiene su sonido: colocar (tres variantes al azar), levantar, rotar, 
 no encaja y deshacer. `SoundEffects` escucha los eventos del controlador; el dominio no
 sabe que existe el audio. Se puede silenciar desde la barra.
 
-Sonidos de [Kenney](https://kenney.nl) (Interface Sounds e Impact Sounds), licencia CC0.
+Sonidos de encaje, levantar, rotar y quitar: grabaciones reales de ladrillos LEGO de
+[Freesound](https://freesound.org), licencia CC0. Error y deshacer: [Kenney](https://kenney.nl),
+CC0. Fuentes y cortes en `assets/sounds/CREDITS.md`.
 
 ## Ejecutar
 
@@ -115,8 +117,15 @@ flutter build web --release
 
 ## Pruebas
 
-`test/domain/` cubre el encaje, las colisiones, las pilas, la rotacion, el historial y
-las celdas con stud (tiles y pendientes).
+`test/domain/` cubre el encaje, las colisiones, las pilas, la rotacion, el historial,
+las celdas con stud (tiles y pendientes) y los studs fuera de celda (cono 2x2, hojas).
+
+## Grid de medios studs
+
+El grid horizontal cuenta medios studs. Un stud normal cae en el centro de su celda
+(coordenada impar). El stud central de un cono 2x2 cae entre cuatro celdas (par). Una
+base 2x2 recibe ese stud con su tubo central; una pieza 1x1 se corre medio stud para
+quedar centrada. Plantas y animales usan su base real (1x1 o 2x2) y sobresalen.
 
 ## Hoja de ruta
 

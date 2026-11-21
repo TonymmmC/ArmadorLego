@@ -1,4 +1,4 @@
-/// Celda local de la huella sin rotar: `i` a lo largo de x, `j` a lo largo de z.
+﻿/// Celda local de la huella sin rotar: `i` a lo largo de x, `j` a lo largo de z.
 typedef StudCell = (int, int);
 
 enum BrickCategory {
@@ -29,6 +29,8 @@ final class BrickType {
     required this.category,
     this.shape = BrickShape.box,
     this.studCells,
+    this.extraStudPoints = const [],
+    this.meshAtOrigin = false,
   });
 
   final String id;
@@ -47,10 +49,26 @@ final class BrickType {
   /// Se mide sobre la malla LDraw con `tools/ldraw2glb/analyze.mjs`.
   final List<StudCell>? studCells;
 
+  /// Studs fuera de la grilla de celdas, en medios studs locales: entre celdas
+  /// (el stud central de un cono 2x2 esta en (2, 2)) o en voladizo fuera de
+  /// la base (las hojas de una planta).
+  final List<(int, int)> extraStudPoints;
+
+  /// Plantas y animales: la base es solo el punto de enganche y la malla
+  /// sobresale. El origen LDraw de la pieza marca el centro de esa base,
+  /// asi que la malla no se recentra por su caja.
+  final bool meshAtOrigin;
+
   String get meshAsset => 'assets/parts/$id.glb';
 
   List<StudCell> get topStuds =>
       studCells ?? [for (var i = 0; i < width; i++) for (var j = 0; j < depth; j++) (i, j)];
+
+  /// Todos los studs de arriba en medios studs locales.
+  List<(int, int)> get topStudPoints => [
+        for (final (i, j) in topStuds) (2 * i + 1, 2 * j + 1),
+        ...extraStudPoints,
+      ];
 }
 
 /// Color oficial LDraw (`LDConfig.ldr`).
@@ -134,8 +152,8 @@ abstract final class BrickCatalog {
     BrickType(id: '3941', name: 'Ladrillo redondo 2x2', width: 2, depth: 2, heightPlates: 3, category: BrickCategory.round, shape: BrickShape.round),
     BrickType(id: '4032', name: 'Plate redondo 2x2', width: 2, depth: 2, heightPlates: 1, category: BrickCategory.round, shape: BrickShape.round),
     BrickType(id: '4589', name: 'Cono 1x1', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.round, shape: BrickShape.round),
-    // El stud del cono 2x2 cae entre celdas: no admite piezas encima en este grid.
-    BrickType(id: '3942', name: 'Cono 2x2x2', width: 2, depth: 2, heightPlates: 6, category: BrickCategory.round, shape: BrickShape.round, studCells: []),
+    // El stud del cono 2x2 cae en el centro, entre celdas.
+    BrickType(id: '3942', name: 'Cono 2x2x2', width: 2, depth: 2, heightPlates: 6, category: BrickCategory.round, shape: BrickShape.round, studCells: [], extraStudPoints: [(2, 2)]),
     // Especiales: altos, Technic, ventanas y puertas
     BrickType(id: '3245a', name: 'Ladrillo 1x2x2', width: 2, depth: 1, heightPlates: 6, category: BrickCategory.special),
     BrickType(id: '2453', name: 'Ladrillo 1x1x5', width: 1, depth: 1, heightPlates: 15, category: BrickCategory.special),
@@ -147,22 +165,24 @@ abstract final class BrickCatalog {
     BrickType(id: '60593', name: 'Ventana 1x2x3', width: 2, depth: 1, heightPlates: 9, category: BrickCategory.special, shape: BrickShape.window),
     BrickType(id: '60594', name: 'Ventana 1x4x3', width: 4, depth: 1, heightPlates: 9, category: BrickCategory.special, shape: BrickShape.window),
     BrickType(id: '60596', name: 'Marco de puerta 1x4x6', width: 4, depth: 1, heightPlates: 18, category: BrickCategory.special, shape: BrickShape.window),
-    // Naturaleza. Studs revisados en el .dat (primitivas stud*.dat), no por heuristica.
-    BrickType(id: '3742', name: 'Flor', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.plant, studCells: []),
-    BrickType(id: '35473', name: 'Flor 4x4', width: 4, depth: 4, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [(1, 1)]),
-    BrickType(id: '2423', name: 'Hojas 4x3', width: 3, depth: 4, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [(1, 0), (0, 1), (2, 1), (0, 2), (2, 2), (1, 3)]),
-    BrickType(id: '2417', name: 'Hojas 6x5', width: 5, depth: 6, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [(0, 0), (1, 0), (3, 0), (4, 0), (0, 1), (4, 1), (0, 2), (2, 2), (4, 2), (1, 3), (3, 3), (1, 4), (3, 4), (2, 5)]),
-    BrickType(id: '3470', name: 'Arbol ovalado', width: 4, depth: 4, heightPlates: 18, category: BrickCategory.nature, shape: BrickShape.plant, studCells: []),
-    BrickType(id: '3471', name: 'Pino', width: 4, depth: 4, heightPlates: 20, category: BrickCategory.nature, shape: BrickShape.plant, studCells: []),
-    BrickType(id: '3778', name: 'Arbol columnar', width: 5, depth: 5, heightPlates: 35, category: BrickCategory.nature, shape: BrickShape.plant, studCells: []),
-    BrickType(id: '33320', name: 'Rana', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
-    BrickType(id: '2546', name: 'Loro', width: 1, depth: 1, heightPlates: 9, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
-    BrickType(id: '30115', name: 'Serpiente', width: 1, depth: 5, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
-    BrickType(id: '11602', name: 'Gato', width: 2, depth: 2, heightPlates: 7, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
-    BrickType(id: '12888', name: 'Perro chihuahua', width: 1, depth: 2, heightPlates: 5, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
-    BrickType(id: '35757', name: 'Raton', width: 1, depth: 4, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
-    BrickType(id: '30103', name: 'Murcielago', width: 3, depth: 1, heightPlates: 5, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
-    BrickType(id: '12891', name: 'Gaviota', width: 3, depth: 3, heightPlates: 6, category: BrickCategory.nature, shape: BrickShape.animal, studCells: []),
+    // Naturaleza. La base es el punto de enganche (1x1, o 2x2 con tubo en los
+    // arboles); hojas, alas y copas sobresalen. Studs leidos de las primitivas
+    // stud*.dat del .dat, relativos a esa base.
+    BrickType(id: '3742', name: 'Flor', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [], meshAtOrigin: true),
+    BrickType(id: '35473', name: 'Flor 4x4', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.plant, meshAtOrigin: true),
+    BrickType(id: '2423', name: 'Hojas 4x3', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [], meshAtOrigin: true, extraStudPoints: [(1, 1), (-1, 3), (3, 3), (-1, 5), (3, 5), (1, 7)]),
+    BrickType(id: '2417', name: 'Hojas 6x5', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [], meshAtOrigin: true, extraStudPoints: [(5, -3), (3, -3), (-1, -3), (-3, -3), (5, -1), (-3, -1), (5, 1), (1, 1), (-3, 1), (3, 3), (-1, 3), (3, 5), (-1, 5), (1, 7)]),
+    BrickType(id: '3470', name: 'Arbol ovalado', width: 2, depth: 2, heightPlates: 18, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [], meshAtOrigin: true),
+    BrickType(id: '3471', name: 'Pino', width: 2, depth: 2, heightPlates: 20, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [], meshAtOrigin: true),
+    BrickType(id: '3778', name: 'Arbol columnar', width: 2, depth: 2, heightPlates: 35, category: BrickCategory.nature, shape: BrickShape.plant, studCells: [], meshAtOrigin: true),
+    BrickType(id: '33320', name: 'Rana', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
+    BrickType(id: '2546', name: 'Loro', width: 1, depth: 1, heightPlates: 9, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
+    BrickType(id: '30115', name: 'Serpiente', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
+    BrickType(id: '11602', name: 'Gato', width: 1, depth: 1, heightPlates: 7, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
+    BrickType(id: '12888', name: 'Perro chihuahua', width: 1, depth: 1, heightPlates: 5, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
+    BrickType(id: '35757', name: 'Raton', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
+    BrickType(id: '30103', name: 'Murcielago', width: 1, depth: 1, heightPlates: 5, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
+    BrickType(id: '12891', name: 'Gaviota', width: 1, depth: 1, heightPlates: 6, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
   ];
 
   static BrickType byId(String id) => all.firstWhere((type) => type.id == id);

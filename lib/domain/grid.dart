@@ -6,11 +6,15 @@ abstract final class LegoUnits {
   static const double studPitch = 1.0;
   static const double plateHeight = 0.4;
   static const double studHeight = 0.2;
-  static const double studRadius = 0.3;
   static const int platesPerBrick = 3;
+
+  /// El grid horizontal cuenta medios studs. Un stud puede caer en el centro
+  /// de una celda (coordenadas impares) o en una esquina (pares), como el
+  /// stud central de un cono 2x2 o el tubo de un ladrillo 2x2.
+  static const int halfStudsPerStud = 2;
 }
 
-/// Celda del grid LEGO: `x` y `z` en studs, `y` en alturas de plate.
+/// Punto del grid LEGO: `x` y `z` en medios studs, `y` en alturas de plate.
 final class GridPos {
   const GridPos(this.x, this.y, this.z);
 

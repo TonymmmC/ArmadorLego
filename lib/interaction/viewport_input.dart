@@ -166,12 +166,26 @@ final class ViewportInput {
         ? _freeSurface(anchor.origin.y)
         : _surfaceOf(hit, anchor);
     if (surface == null) return;
-    _controller.dragTo(GridPos(
-      (surface.center.x - anchor.spanX / 2).round(),
-      surface.level,
-      (surface.center.y - anchor.spanZ / 2).round(),
-    ));
+    _controller.dragTo(_candidateOrigins(surface, anchor));
   }
+
+  /// Origenes candidatos en medios studs. Primero el alineado a celdas;
+  /// despues los corridos medio stud, para studs centrales (cono 2x2).
+  static List<GridPos> _candidateOrigins(_Surface surface, PlacedBrick anchor) {
+    final x = (surface.center.x - anchor.spanX / 2) * 2;
+    final z = (surface.center.y - anchor.spanZ / 2) * 2;
+    final level = surface.level;
+    return [
+      GridPos(_nearestEven(x), level, _nearestEven(z)),
+      GridPos(_nearestOdd(x), level, _nearestOdd(z)),
+      GridPos(_nearestOdd(x), level, _nearestEven(z)),
+      GridPos(_nearestEven(x), level, _nearestOdd(z)),
+    ];
+  }
+
+  static int _nearestEven(double v) => 2 * (v / 2).round();
+
+  static int _nearestOdd(double v) => 2 * ((v - 1) / 2).round() + 1;
 
   /// Sin nada bajo el cursor: plano horizontal a la altura actual.
   _Surface? _freeSurface(int level) {
@@ -195,10 +209,10 @@ final class ViewportInput {
   static vm.Vector2 _besideFace(PlacedBrick brick, vm.Vector3 p, PlacedBrick anchor) {
     final box = brick.bounds;
     final gaps = <(double, vm.Vector2)>[
-      (p.x - box.min.x, vm.Vector2(-1, 0)),
-      (box.max.x - p.x, vm.Vector2(1, 0)),
-      (p.z - box.min.z, vm.Vector2(0, -1)),
-      (box.max.z - p.z, vm.Vector2(0, 1)),
+      (p.x - box.min.x / 2, vm.Vector2(-1, 0)),
+      (box.max.x / 2 - p.x, vm.Vector2(1, 0)),
+      (p.z - box.min.z / 2, vm.Vector2(0, -1)),
+      (box.max.z / 2 - p.z, vm.Vector2(0, 1)),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
     final normal = gaps.first.$2;
     final half = vm.Vector2(anchor.spanX / 2, anchor.spanZ / 2);
@@ -274,8 +288,8 @@ final class ViewportInput {
   }
 
   static vm.Vector2 _centerOf(PlacedBrick brick) => vm.Vector2(
-        brick.origin.x + brick.spanX / 2,
-        brick.origin.z + brick.spanZ / 2,
+        brick.origin.x / 2 + brick.spanX / 2,
+        brick.origin.z / 2 + brick.spanZ / 2,
       );
 
   static vm.Vector2 _xz(vm.Vector3 v) => vm.Vector2(v.x, v.z);

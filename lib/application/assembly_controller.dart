@@ -36,8 +36,8 @@ final class AssemblyController extends ChangeNotifier {
     _solver = PlacementSolver(assembly);
   }
 
-  /// Placa base 32x32, como la pieza 3811.
-  static const baseplateBox = GridBox(GridPos(-16, 0, -16), GridPos(16, 0, 16));
+  /// Placa base 32x32, como la pieza 3811. En medios studs.
+  static const baseplateBox = GridBox(GridPos(-32, 0, -32), GridPos(32, 0, 32));
 
   final Assembly assembly;
   final EditHistory _history;
@@ -102,12 +102,13 @@ final class AssemblyController extends ChangeNotifier {
     _emit(AssemblyEvent.picked);
   }
 
-  /// `anchorTarget` es el origen deseado del ancla; el solver fija la altura.
-  void dragTo(GridPos anchorTarget) {
+  /// `anchorTargets` son origenes candidatos del ancla, en orden de
+  /// preferencia; el solver fija la altura y se queda con el primero valido.
+  void dragTo(List<GridPos> anchorTargets) {
     final drag = _drag;
-    if (drag == null) return;
+    if (drag == null || anchorTargets.isEmpty) return;
     _update(() {
-      drag.placement = _solver.solve(drag.group, anchorTarget);
+      drag.placement = _solver.solveFirstValid(drag.group, anchorTargets);
       drag.group = drag.placement.group;
       drag.isVisible = true;
     });
