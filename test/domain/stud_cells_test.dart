@@ -151,6 +151,17 @@ void main() {
     expect(square.isValid, isFalse);
   });
 
+  test('entre cuatro piezas ya corridas medio stud, la de arriba va alineada', () {
+    final roundPlate = BrickCatalog.byId('4073');
+    for (final (id, x, z) in const [(1, 1, 1), (2, 3, 1), (3, 1, 3), (4, 3, 3)]) {
+      place(_at(id, roundPlate, GridPos(x, 0, z)));
+    }
+    final onTop = drop(_at(9, roundPlate, const GridPos(10, 0, 10)),
+        const GridPos(2, 1, 2));
+    expect(onTop.isValid, isTrue);
+    expect(onTop.group.anchor.origin, const GridPos(2, 1, 2));
+  });
+
   test('levantar una de las cuatro piezas levanta la que esta apretada encima', () {
     final roundPlate = BrickCatalog.byId('4073');
     for (final (id, x, z) in const [(1, 0, 0), (2, 2, 0), (3, 0, 2), (4, 2, 2)]) {

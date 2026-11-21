@@ -65,12 +65,12 @@ final class PlacedBrick {
   bool plugsOnto(PlacedBrick lower) =>
       origin.y == lower.top && lower.worldStudPoints.any(receivesStudAt);
 
-  /// Los cuatro studs que aprietan el anillo de una pieza redonda 1x1
-  /// corrida medio stud. Vacio si la pieza no calza entre studs.
+  /// Los cuatro studs que apretarian el anillo de una pieza redonda 1x1:
+  /// las esquinas de su celda. Sobre piezas alineadas, la pieza va corrida
+  /// medio stud; sobre piezas ya corridas, va alineada. Vacio si la pieza
+  /// no calza entre studs.
   Set<HalfStudPoint> get gripPoints {
-    if (!type.gripsBetweenStuds || origin.x.isEven || origin.z.isEven) {
-      return const {};
-    }
+    if (!type.gripsBetweenStuds) return const {};
     final cx = origin.x + 1;
     final cz = origin.z + 1;
     return {
@@ -91,9 +91,14 @@ final class PlacedBrick {
 
   /// True si encaja en la placa base: un stud en su base, o cuatro studs
   /// alrededor de su anillo. Los studs de la placa caen en coordenadas impares.
-  bool fitsBaseplateStuds() =>
-      gripPoints.isNotEmpty ||
-      _receptaclesWhere((a, b) => (origin.x + a).isOdd && (origin.z + b).isOdd);
+  bool fitsBaseplateStuds() {
+    final grip = gripPoints;
+    if (grip.isNotEmpty && grip.every((p) => p.$1.isOdd && p.$2.isOdd)) {
+      return true;
+    }
+    return _receptaclesWhere(
+        (a, b) => (origin.x + a).isOdd && (origin.z + b).isOdd);
+  }
 
   bool _receptaclesWhere(bool Function(int a, int b) test) {
     for (var a = 1; a < spanX * 2; a++) {
