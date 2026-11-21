@@ -125,7 +125,9 @@ las celdas con stud (tiles y pendientes) y los studs fuera de celda (cono 2x2, h
 El grid horizontal cuenta medios studs. Un stud normal cae en el centro de su celda
 (coordenada impar). El stud central de un cono 2x2 cae entre cuatro celdas (par). Una
 base 2x2 recibe ese stud con su tubo central; una pieza 1x1 se corre medio stud para
-quedar centrada. Plantas y animales usan su base real (1x1 o 2x2) y sobresalen.
+quedar centrada. Las piezas redondas 1x1 tienen abajo un anillo del diametro del tubo
+de un 2x2: calzan entre cuatro studs, de una pieza, de varias o de la placa base. Las
+cuadradas 1x1 no. Plantas y animales usan su base real (1x1 o 2x2) y sobresalen.
 
 ## Hoja de ruta
 

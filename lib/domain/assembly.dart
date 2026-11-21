@@ -55,7 +55,20 @@ final class Assembly {
   /// True si la pieza encaja en la placa base o en studs de otra pieza.
   bool isConnected(PlacedBrick candidate, Set<BrickId> ignored) {
     if (candidate.origin.y == 0) return candidate.fitsBaseplateStuds();
-    return _others(ignored).any((other) => _studContact(other, candidate));
+    final others = _others(ignored);
+    return others.any((other) => _studContact(other, candidate)) ||
+        _isGripped(candidate, others);
+  }
+
+  /// Pieza redonda 1x1 apretada entre cuatro studs, de una o varias piezas.
+  static bool _isGripped(PlacedBrick candidate, Iterable<PlacedBrick> others) {
+    final grip = candidate.gripPoints;
+    if (grip.isEmpty) return false;
+    final studs = {
+      for (final other in others)
+        if (other.top == candidate.origin.y) ...other.worldStudPoints,
+    };
+    return studs.containsAll(grip);
   }
 
   /// La pieza y todo lo que esta encajado encima, en cadena.
@@ -79,7 +92,8 @@ final class Assembly {
   Iterable<PlacedBrick> _others(Set<BrickId> ignored) =>
       _bricks.values.where((brick) => !ignored.contains(brick.id));
 
-  /// Contacto real: una pieza apoya sobre studs de la otra, en cualquier sentido.
-  static bool _studContact(PlacedBrick a, PlacedBrick b) =>
-      a.restsOnStudsOf(b) || b.restsOnStudsOf(a);
+  /// Contacto real entre `other` y la pieza nueva: un stud entra en la base
+  /// de una de las dos, o `other` ya esta apretado sobre la nueva.
+  static bool _studContact(PlacedBrick other, PlacedBrick candidate) =>
+      candidate.plugsOnto(other) || other.restsOnStudsOf(candidate);
 }

@@ -106,6 +106,60 @@ void main() {
     expect(aligned.group.anchor.origin, const GridPos(1, 6, 1));
   });
 
+  test('una pieza redonda 1x1 calza entre cuatro studs de un 2x2', () {
+    place(_at(1, BrickCatalog.byId('4032'), GridPos.zero));
+    final round = drop(_at(2, BrickCatalog.byId('4073'), const GridPos(10, 0, 10)),
+        const GridPos(1, 1, 1));
+    expect(round.isValid, isTrue);
+    expect(round.group.anchor.origin, const GridPos(1, 1, 1));
+  });
+
+  test('una pieza cuadrada 1x1 no calza entre cuatro studs', () {
+    place(_at(1, BrickCatalog.brick2x2, GridPos.zero));
+    final square = drop(_at(2, BrickCatalog.byId('3024'), const GridPos(10, 0, 10)),
+        const GridPos(1, 3, 1));
+    expect(square.isValid, isFalse);
+  });
+
+  test('entre dos studs no calza: necesita los cuatro', () {
+    place(_at(1, BrickCatalog.brick1x2, GridPos.zero));
+    final round = drop(_at(2, BrickCatalog.byId('4073'), const GridPos(10, 0, 10)),
+        const GridPos(1, 3, 1));
+    expect(round.isValid, isFalse);
+  });
+
+  test('una pieza redonda 1x1 calza entre cuatro studs de piezas distintas', () {
+    final roundPlate = BrickCatalog.byId('4073');
+    place(_at(1, roundPlate, GridPos.zero));
+    place(_at(2, roundPlate, const GridPos(2, 0, 0)));
+    place(_at(3, roundPlate, const GridPos(0, 0, 2)));
+    final threeStuds = drop(_at(9, roundPlate, const GridPos(10, 0, 10)),
+        const GridPos(1, 1, 1));
+    expect(threeStuds.isValid, isFalse);
+    place(_at(4, roundPlate, const GridPos(2, 0, 2)));
+    final fourStuds = drop(_at(9, roundPlate, const GridPos(10, 0, 10)),
+        const GridPos(1, 1, 1));
+    expect(fourStuds.isValid, isTrue);
+  });
+
+  test('una pieza redonda 1x1 calza entre cuatro studs de la placa base', () {
+    final round = drop(_at(1, BrickCatalog.byId('4073'), GridPos.zero),
+        const GridPos(1, 0, 1));
+    final square = drop(_at(2, BrickCatalog.byId('3024'), GridPos.zero),
+        const GridPos(1, 0, 1));
+    expect(round.isValid, isTrue);
+    expect(square.isValid, isFalse);
+  });
+
+  test('levantar una de las cuatro piezas levanta la que esta apretada encima', () {
+    final roundPlate = BrickCatalog.byId('4073');
+    for (final (id, x, z) in const [(1, 0, 0), (2, 2, 0), (3, 0, 2), (4, 2, 2)]) {
+      place(_at(id, roundPlate, GridPos(x, 0, z)));
+    }
+    place(_at(5, roundPlate, const GridPos(1, 1, 1)));
+    expect(assembly.stackFrom(4), {4, 5});
+  });
+
   test('las hojas aceptan piezas en sus studs en voladizo', () {
     place(_at(1, _leaf, GridPos.zero));
     final onOverhang = drop(_at(2, _cone1x1, const GridPos(10, 0, 10)),

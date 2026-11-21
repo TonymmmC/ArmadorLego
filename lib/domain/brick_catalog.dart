@@ -61,6 +61,12 @@ final class BrickType {
 
   String get meshAsset => 'assets/parts/$id.glb';
 
+  /// Las piezas redondas 1x1 tienen abajo un anillo del diametro del tubo de
+  /// un 2x2. Ese anillo calza entre cuatro studs: la pieza queda corrida
+  /// medio stud. Las cuadradas 1x1 no calzan ahi.
+  bool get gripsBetweenStuds =>
+      shape == BrickShape.round && width == 1 && depth == 1;
+
   List<StudCell> get topStuds =>
       studCells ?? [for (var i = 0; i < width; i++) for (var j = 0; j < depth; j++) (i, j)];
 

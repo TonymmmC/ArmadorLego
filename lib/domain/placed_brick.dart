@@ -61,12 +61,38 @@ final class PlacedBrick {
     return a.isOdd == b.isOdd;
   }
 
-  /// True si esta pieza encaja sobre los studs de `lower`.
-  bool restsOnStudsOf(PlacedBrick lower) =>
+  /// True si un stud de `lower` entra en la base de esta pieza.
+  bool plugsOnto(PlacedBrick lower) =>
       origin.y == lower.top && lower.worldStudPoints.any(receivesStudAt);
 
-  /// True si encaja en la placa base: studs en todos los centros de celda.
+  /// Los cuatro studs que aprietan el anillo de una pieza redonda 1x1
+  /// corrida medio stud. Vacio si la pieza no calza entre studs.
+  Set<HalfStudPoint> get gripPoints {
+    if (!type.gripsBetweenStuds || origin.x.isEven || origin.z.isEven) {
+      return const {};
+    }
+    final cx = origin.x + 1;
+    final cz = origin.z + 1;
+    return {
+      (cx - 1, cz - 1), (cx + 1, cz - 1),
+      (cx - 1, cz + 1), (cx + 1, cz + 1),
+    };
+  }
+
+  /// True si esta pieza se apoya en studs de `lower`: entra en uno, o
+  /// `lower` aporta alguno de los cuatro que la aprietan. Sirve para
+  /// levantar pilas; si el apriete esta completo lo decide `Assembly`.
+  bool restsOnStudsOf(PlacedBrick lower) {
+    if (plugsOnto(lower)) return true;
+    if (origin.y != lower.top) return false;
+    final grip = gripPoints;
+    return grip.isNotEmpty && lower.worldStudPoints.any(grip.contains);
+  }
+
+  /// True si encaja en la placa base: un stud en su base, o cuatro studs
+  /// alrededor de su anillo. Los studs de la placa caen en coordenadas impares.
   bool fitsBaseplateStuds() =>
+      gripPoints.isNotEmpty ||
       _receptaclesWhere((a, b) => (origin.x + a).isOdd && (origin.z + b).isOdd);
 
   bool _receptaclesWhere(bool Function(int a, int b) test) {
