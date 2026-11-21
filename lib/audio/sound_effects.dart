@@ -29,8 +29,8 @@ final class SoundEffects {
   static const Map<AssemblyEvent, double> _volumes = {
     AssemblyEvent.placed: 0.9,
     AssemblyEvent.picked: 0.6,
-    AssemblyEvent.removed: 0.5,
-    AssemblyEvent.rotated: 0.9,
+    AssemblyEvent.removed: 0.7,
+    AssemblyEvent.rotated: 0.7,
     AssemblyEvent.rejected: 0.4,
   };
 
