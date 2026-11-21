@@ -1,0 +1,89 @@
+import 'dart:math' as math;
+
+import 'package:vector_math/vector_math_64.dart';
+
+/// Camara orbital con suavizado exponencial.
+///
+/// La entrada mueve valores objetivo. `update` acerca los valores visibles
+/// al objetivo con `1 - e^(-k*dt)`, independiente de los FPS. Eso da el
+/// movimiento fluido sin tirones aunque el mouse mande eventos irregulares.
+final class CameraRig {
+  CameraRig({
+    double yaw = math.pi / 4,
+    double pitch = 0.6,
+    double distance = 28,
+    Vector3? target,
+  })  : _goalYaw = yaw,
+        _goalPitch = pitch,
+        _goalDistance = distance,
+        _goalTarget = target ?? Vector3.zero(),
+        _yaw = yaw,
+        _pitch = pitch,
+        _distance = distance,
+        _target = (target ?? Vector3.zero()).clone();
+
+  static const double minPitch = 0.08;
+  static const double maxPitch = math.pi / 2 - 0.02;
+  static const double minDistance = 4;
+  static const double maxDistance = 90;
+  static const double sharpness = 14;
+
+  double _goalYaw, _goalPitch, _goalDistance;
+  final Vector3 _goalTarget;
+  double _yaw, _pitch, _distance;
+  final Vector3 _target;
+
+  Vector3 get target => _target.clone();
+  double get distance => _distance;
+
+  Vector3 get eye => _target + _offset(_yaw, _pitch, _distance);
+
+  void orbit(double dxPixels, double dyPixels) {
+    _goalYaw -= dxPixels * 0.006;
+    _goalPitch = (_goalPitch + dyPixels * 0.005).clamp(minPitch, maxPitch);
+  }
+
+  /// Desplaza el objetivo en el plano de la pantalla, a escala de la vista.
+  void pan(double dxPixels, double dyPixels, double viewportHeight) {
+    final worldPerPixel = _goalDistance * 0.83 / viewportHeight;
+    final forward = -_offset(_goalYaw, _goalPitch, 1);
+    final right = forward.cross(Vector3(0, 1, 0))..normalize();
+    final up = right.cross(forward)..normalize();
+    _goalTarget
+      ..addScaled(right, -dxPixels * worldPerPixel)
+      ..addScaled(up, dyPixels * worldPerPixel);
+  }
+
+  /// Zoom hacia `anchor`: el punto bajo el cursor queda fijo en pantalla.
+  void zoomAt(double scrollDelta, Vector3? anchor) {
+    final factor = math.exp(scrollDelta * 0.0012);
+    final next = (_goalDistance * factor).clamp(minDistance, maxDistance);
+    final applied = next / _goalDistance;
+    if (anchor != null) {
+      _goalTarget.setFrom(anchor + (_goalTarget - anchor) * applied);
+    }
+    _goalDistance = next;
+  }
+
+  void focus(Vector3 point) => _goalTarget.setFrom(point);
+
+  /// Avanza el suavizado. Devuelve true si la camara se movio.
+  bool update(double dt) {
+    final t = 1 - math.exp(-sharpness * dt);
+    final moving = (_goalYaw - _yaw).abs() > 1e-4 ||
+        (_goalPitch - _pitch).abs() > 1e-4 ||
+        (_goalDistance - _distance).abs() > 1e-3 ||
+        (_goalTarget - _target).length2 > 1e-6;
+    _yaw += (_goalYaw - _yaw) * t;
+    _pitch += (_goalPitch - _pitch) * t;
+    _distance += (_goalDistance - _distance) * t;
+    _target.add((_goalTarget - _target) * t);
+    return moving;
+  }
+
+  static Vector3 _offset(double yaw, double pitch, double distance) => Vector3(
+        math.cos(pitch) * math.sin(yaw),
+        math.sin(pitch),
+        math.cos(pitch) * math.cos(yaw),
+      )..scale(distance);
+}

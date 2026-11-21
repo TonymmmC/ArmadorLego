@@ -1,0 +1,290 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:vector_math/vector_math_64.dart' as vm;
+
+import '../application/assembly_controller.dart';
+import '../domain/grid.dart';
+import '../domain/placed_brick.dart';
+import '../rendering/brick_scene.dart';
+import 'camera_rig.dart';
+
+enum _Mode { idle, pressingBrick, draggingBrick, orbiting, panning }
+
+/// Traduce mouse, tactil y teclado a camara y casos de uso.
+///
+/// Esquema tipo constructor (LEGO Digital Designer, Bricklink Studio):
+/// arrastrar pieza la mueve, arrastrar vacio gira, boton derecho desplaza.
+final class ViewportInput {
+  ViewportInput(this._controller, this.rig, {required this.isOverTrash});
+
+  static const double _dragThreshold = 4;
+  static const Duration _doubleClick = Duration(milliseconds: 350);
+
+  final AssemblyController _controller;
+  final CameraRig rig;
+  final bool Function(Offset globalPosition) isOverTrash;
+
+  BrickScene? scene;
+  Size viewport = Size.zero;
+
+  _Mode _mode = _Mode.idle;
+  int? _pointer;
+  bool _spawnArmed = false;
+  Offset _downAt = Offset.zero;
+  Offset _lastAt = Offset.zero;
+  BrickId? _pressedId;
+  vm.Vector2 _grabDelta = vm.Vector2.zero();
+  BrickId? _lastClickedId;
+  DateTime _lastClickAt = DateTime(0);
+
+  bool _uiClaimed = false;
+
+  /// El panel de piezas arma un spawn; el siguiente pointer down lo usa.
+  void armSpawn() => _spawnArmed = true;
+
+  /// Un panel de la UI recibio el clic: la escena no lo usa para la camara.
+  void claimUi() => _uiClaimed = true;
+
+  void onPointerDown(PointerDownEvent event) {
+    final claimedByUi = _uiClaimed && !_spawnArmed;
+    _uiClaimed = false;
+    if (claimedByUi || _mode != _Mode.idle || scene == null) return;
+    _pointer = event.pointer;
+    _downAt = _lastAt = event.localPosition;
+    if (event.buttons & (kSecondaryButton | kMiddleMouseButton) != 0) {
+      _mode = _Mode.panning;
+    } else if (_spawnArmed) {
+      _startSpawn(event.localPosition);
+    } else {
+      _pressAt(event.localPosition);
+    }
+  }
+
+  void onPointerMove(PointerMoveEvent event) {
+    if (event.pointer != _pointer) return;
+    final delta = event.localPosition - _lastAt;
+    _lastAt = event.localPosition;
+    switch (_mode) {
+      case _Mode.pressingBrick:
+        if ((_lastAt - _downAt).distance > _dragThreshold) _startMove();
+      case _Mode.draggingBrick:
+        _dragAt(_lastAt);
+      case _Mode.orbiting:
+        rig.orbit(delta.dx, delta.dy);
+      case _Mode.panning:
+        rig.pan(delta.dx, delta.dy, viewport.height);
+      case _Mode.idle:
+        break;
+    }
+  }
+
+  void onPointerHover(PointerHoverEvent event) {
+    _lastAt = event.localPosition;
+    if (_mode == _Mode.idle) _updateHover(event.localPosition);
+  }
+
+  void onPointerUp(PointerUpEvent event) {
+    if (event.pointer != _pointer) return;
+    if (_mode == _Mode.draggingBrick) _finishDrag(event.position);
+    _reset();
+    _updateHover(event.localPosition);
+  }
+
+  void onPointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _pointer) return;
+    _controller.cancelDrag();
+    _reset();
+  }
+
+  void onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final pick = _pick(event.localPosition);
+    rig.zoomAt(event.scrollDelta.dy, pick?.point ?? scene?.rayAtHeight(0));
+  }
+
+  KeyEventResult onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    final command = keys.isControlPressed || keys.isMetaPressed;
+    final key = event.logicalKey;
+    if (command && key == LogicalKeyboardKey.keyZ) {
+      keys.isShiftPressed ? _controller.redo() : _controller.undo();
+    } else if (command && key == LogicalKeyboardKey.keyY) {
+      _controller.redo();
+    } else if (key == LogicalKeyboardKey.keyR) {
+      _rotate(turns: keys.isShiftPressed ? 3 : 1);
+    } else if (key == LogicalKeyboardKey.delete ||
+        key == LogicalKeyboardKey.backspace) {
+      _removeHovered();
+    } else if (key == LogicalKeyboardKey.escape) {
+      _controller.cancelDrag();
+      _reset();
+    } else if (key == LogicalKeyboardKey.keyF) {
+      rig.focus(vm.Vector3.zero());
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _pressAt(Offset position) {
+    final hit = _pick(position);
+    final id = hit?.brickId;
+    if (id == null) {
+      _mode = _Mode.orbiting;
+      return;
+    }
+    if (_isDoubleClick(id)) _focusOn(id);
+    _pressedId = id;
+    _grabDelta = _centerOf(_controller.assembly.brickById(id)!) - _xz(hit!.point);
+    _mode = _Mode.pressingBrick;
+  }
+
+  void _startSpawn(Offset position) {
+    _spawnArmed = false;
+    _controller.beginSpawn();
+    _grabDelta = vm.Vector2.zero();
+    _mode = _Mode.draggingBrick;
+    _dragAt(position);
+  }
+
+  void _startMove() {
+    _controller.setHovered(null);
+    _controller.beginMove(_pressedId!);
+    _mode = _Mode.draggingBrick;
+    _dragAt(_lastAt);
+  }
+
+  /// Convierte la posicion del cursor en el origen deseado del ancla.
+  void _dragAt(Offset position) {
+    final drag = _controller.drag;
+    if (drag == null) return;
+    final anchor = drag.group.anchor;
+    final hit = _pick(position, ignore: drag.group.ids);
+    final _Surface? surface = hit == null
+        ? _freeSurface(anchor.origin.y)
+        : _surfaceOf(hit, anchor);
+    if (surface == null) return;
+    _controller.dragTo(GridPos(
+      (surface.center.x - anchor.spanX / 2).round(),
+      surface.level,
+      (surface.center.y - anchor.spanZ / 2).round(),
+    ));
+  }
+
+  /// Sin nada bajo el cursor: plano horizontal a la altura actual.
+  _Surface? _freeSurface(int level) {
+    final point = scene!.rayAtHeight(level * LegoUnits.plateHeight);
+    if (point == null) return null;
+    return _Surface(_xz(point) + _grabDelta, level);
+  }
+
+  _Surface _surfaceOf(ScenePick hit, PlacedBrick anchor) {
+    final id = hit.brickId;
+    if (id == null) return _Surface(_xz(hit.point) + _grabDelta, 0);
+    final brick = _controller.assembly.brickById(id)!;
+    final topY = brick.top * LegoUnits.plateHeight;
+    if (hit.point.y >= topY - 0.02) {
+      return _Surface(_xz(hit.point) + _grabDelta, brick.top);
+    }
+    return _Surface(_besideFace(brick, hit.point, anchor), brick.origin.y);
+  }
+
+  /// Golpe en una cara lateral: centro del ancla pegado a esa cara.
+  static vm.Vector2 _besideFace(PlacedBrick brick, vm.Vector3 p, PlacedBrick anchor) {
+    final box = brick.bounds;
+    final gaps = <(double, vm.Vector2)>[
+      (p.x - box.min.x, vm.Vector2(-1, 0)),
+      (box.max.x - p.x, vm.Vector2(1, 0)),
+      (p.z - box.min.z, vm.Vector2(0, -1)),
+      (box.max.z - p.z, vm.Vector2(0, 1)),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    final normal = gaps.first.$2;
+    final half = vm.Vector2(anchor.spanX / 2, anchor.spanZ / 2);
+    return vm.Vector2(p.x, p.z) +
+        vm.Vector2(normal.x * half.x, normal.y * half.y);
+  }
+
+  void _finishDrag(Offset globalPosition) {
+    final drag = _controller.drag;
+    if (drag != null && isOverTrash(globalPosition)) {
+      _controller.cancelDrag();
+      if (!drag.isSpawn) _controller.removeStack(drag.group.anchorId);
+      return;
+    }
+    _controller.endDrag();
+  }
+
+  void _rotate({required int turns}) {
+    if (_controller.drag != null) {
+      for (var i = 0; i < turns; i++) {
+        _controller.rotateDrag();
+      }
+      _grabDelta = vm.Vector2.zero();
+      _dragAt(_lastAt);
+      return;
+    }
+    final hovered = _controller.hovered;
+    if (hovered == null) return;
+    for (var i = 0; i < turns; i++) {
+      _controller.rotateInPlace(hovered);
+    }
+  }
+
+  void _removeHovered() {
+    final hovered = _controller.hovered;
+    if (hovered != null && _controller.drag == null) {
+      _controller.removeStack(hovered);
+    }
+  }
+
+  void _updateHover(Offset position) =>
+      _controller.setHovered(_pick(position)?.brickId);
+
+  bool _isDoubleClick(BrickId id) {
+    final now = DateTime.now();
+    final isDouble =
+        id == _lastClickedId && now.difference(_lastClickAt) < _doubleClick;
+    _lastClickedId = id;
+    _lastClickAt = now;
+    return isDouble;
+  }
+
+  void _focusOn(BrickId id) {
+    final brick = _controller.assembly.brickById(id)!;
+    final center = _centerOf(brick);
+    rig.focus(vm.Vector3(center.x, brick.top * LegoUnits.plateHeight, center.y));
+  }
+
+  ScenePick? _pick(Offset position, {Set<BrickId> ignore = const {}}) {
+    if (viewport.isEmpty) return null;
+    return scene?.pick(
+      position.dx / viewport.width * 2 - 1,
+      -(position.dy / viewport.height * 2 - 1),
+      ignore: ignore,
+    );
+  }
+
+  void _reset() {
+    _mode = _Mode.idle;
+    _pointer = null;
+    _pressedId = null;
+    _spawnArmed = false;
+  }
+
+  static vm.Vector2 _centerOf(PlacedBrick brick) => vm.Vector2(
+        brick.origin.x + brick.spanX / 2,
+        brick.origin.z + brick.spanZ / 2,
+      );
+
+  static vm.Vector2 _xz(vm.Vector3 v) => vm.Vector2(v.x, v.z);
+}
+
+/// Superficie destino: centro deseado del ancla en planta y nivel en plates.
+final class _Surface {
+  const _Surface(this.center, this.level);
+
+  final vm.Vector2 center;
+  final int level;
+}
