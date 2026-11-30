@@ -19,6 +19,9 @@ No hay un boton de "armar": el ensamblaje es manual, pieza por pieza.
 | Doble clic | Centrar la camara en la pieza |
 | `Ctrl+Z` / `Ctrl+Y` | Deshacer / rehacer |
 | `Esc` | Cancelar el arrastre |
+| Barra, menu Archivo > Nueva | Vaciar la escena (se deshace) |
+| Barra, menu Archivo > Exportar / Importar | Descargar o abrir un archivo `.json`; importar reemplaza la escena y se deshace |
+| Barra, menu Ejemplos | Cargar un modelo (avion, casa), reemplaza la escena y encuadra la camara |
 
 - Colocar varias: clic (sin arrastrar) en una pieza del panel. La guia sigue al cursor y cada clic coloca una copia. Esc, clic derecho u otro clic en la misma pieza terminan.
 - Copiar pieza y color: clic con la rueda sobre una pieza de la escena.
@@ -102,6 +105,22 @@ sabe que existe el audio. Se puede silenciar desde la barra.
 Sonidos de encaje, levantar, rotar y quitar: grabaciones reales de ladrillos LEGO de
 [Freesound](https://freesound.org), licencia CC0. Error y deshacer: [Kenney](https://kenney.nl),
 CC0. Fuentes y cortes en `assets/sounds/CREDITS.md`.
+
+## Guardar y ejemplos
+
+La ultima construccion se guarda sola en el navegador (`localStorage`, 0,8 s despues
+del ultimo cambio) y se restaura al abrir. Un contenido danado se ignora.
+Formato JSON versionado, una pieza por linea, definido en `domain/build_codec.dart`:
+
+```json
+{"version":1,"bricks":[
+{"part":"3003","color":4,"x":0,"y":0,"z":0,"turns":0}
+]}
+```
+
+`part` es el numero LDraw, `color` su codigo, `x` y `z` van en medios studs, `y` en
+plates y `turns` en cuartos de vuelta. Al leer se valida contra el catalogo y contra el
+encaje (placa, choques, conexion). Los ejemplos de `assets/models/` usan el mismo formato.
 
 ## Ejecutar
 

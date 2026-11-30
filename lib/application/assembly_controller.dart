@@ -2,6 +2,7 @@
 
 import '../domain/assembly.dart';
 import '../domain/brick_catalog.dart';
+import '../domain/build_codec.dart';
 import '../domain/drag_group.dart';
 import '../domain/edit_history.dart';
 import '../domain/grid.dart';
@@ -47,6 +48,7 @@ final class AssemblyController extends ChangeNotifier {
   BrickColor _selectedColor = BrickPalette.red;
   DragSession? _drag;
   BrickId? _hovered;
+  int _revision = 0;
 
   /// Oyente opcional de eventos (sonido). El controlador no sabe quien escucha.
   ValueChanged<AssemblyEvent>? onEvent;
@@ -57,6 +59,10 @@ final class AssemblyController extends ChangeNotifier {
   BrickId? get hovered => _hovered;
   bool get canUndo => _history.canUndo;
   bool get canRedo => _history.canRedo;
+
+  /// Sube con cada cambio de la construccion (no con el arrastre ni el
+  /// resaltado). El guardado automatico lo compara para saber si hay algo nuevo.
+  int get revision => _revision;
 
   Set<BrickId> get draggedIds => _drag?.group.ids ?? const {};
 
@@ -181,6 +187,38 @@ final class AssemblyController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Serializa la construccion actual en el formato versionado.
+  String exportJson() => BuildCodec.encode(assembly.bricks);
+
+  /// Reemplaza la construccion por la del texto. Si el texto no es valido
+  /// lanza [BuildFormatException] y la escena queda intacta. Con
+  /// `undoable` el reemplazo es una sola edicion que se puede deshacer;
+  /// sin el, es el estado inicial (restaurar al abrir).
+  void loadJson(String source, {bool undoable = true}) {
+    final loaded = BuildCodec.decode(source, baseplate: assembly.baseplate);
+    final fresh = [
+      for (final brick in loaded)
+        PlacedBrick(
+          id: assembly.allocateId(),
+          type: brick.type,
+          color: brick.color,
+          origin: brick.origin,
+          quarterTurns: brick.quarterTurns,
+        ),
+    ];
+    _drag = null;
+    _hovered = null;
+    final edit = BuildEdit(removed: assembly.bricks.toList(), added: fresh);
+    if (undoable) {
+      _commit(edit);
+    } else {
+      assembly.apply(edit);
+      _revision++;
+    }
+    _emit(AssemblyEvent.placed);
+    notifyListeners();
+  }
+
   void undo() {
     if (_drag == null) _replay(_history.undo(), AssemblyEvent.undone);
   }
@@ -192,6 +230,7 @@ final class AssemblyController extends ChangeNotifier {
   void _replay(BuildEdit? edit, AssemblyEvent event) {
     if (edit == null) return;
     assembly.apply(edit);
+    _revision++;
     _hovered = null;
     _emit(event);
     notifyListeners();
@@ -200,6 +239,7 @@ final class AssemblyController extends ChangeNotifier {
   void _commit(BuildEdit edit) {
     assembly.apply(edit);
     _history.record(edit);
+    _revision++;
   }
 
   List<PlacedBrick> _originals(DragGroup group) =>

@@ -1,11 +1,20 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:three_js/three_js.dart' as three;
+import 'package:vector_math/vector_math_64.dart' as vm;
 
 import '../application/assembly_controller.dart';
+import '../application/autosave.dart';
+import '../application/example_models.dart';
 import '../audio/sound_effects.dart';
+import '../domain/build_codec.dart';
+import '../domain/grid.dart';
 import '../interaction/camera_rig.dart';
 import '../interaction/viewport_input.dart';
+import '../platform/browser_io.dart';
 import '../rendering/brick_scene.dart';
 import 'help_card.dart';
 import 'panel.dart';
@@ -28,6 +37,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   final GlobalKey _trashKey = GlobalKey();
   final FocusNode _focus = FocusNode(debugLabel: 'viewport');
   late final ViewportInput _input;
+  late final Autosave _autosave;
   late final three.ThreeJS _three;
   BrickScene? _scene;
   bool _showHelp = true;
@@ -37,6 +47,9 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     super.initState();
     _input = ViewportInput(_controller, _rig, isOverTrash: _isOverTrash);
     _controller.addListener(() => _scene?.sync());
+    _autosave = Autosave(_controller, LocalBuildStore());
+    if (_autosave.restore()) _frameBuild();
+    _autosave.start();
     _three = three.ThreeJS(
       setup: _setupScene,
       onSetupComplete: () => setState(() {}),
@@ -69,8 +82,67 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     return box.paintBounds.contains(local);
   }
 
+  /// Centra la camara en la construccion y aleja lo justo para verla entera.
+  void _frameBuild() {
+    final bricks = _controller.assembly.bricks.toList();
+    if (bricks.isEmpty) return;
+    final lo = vm.Vector3(1e9, 1e9, 1e9);
+    final hi = vm.Vector3(-1e9, -1e9, -1e9);
+    for (final box in bricks.map((brick) => brick.bounds)) {
+      lo.setValues(math.min(lo.x, box.min.x / 2),
+          math.min(lo.y, box.min.y * LegoUnits.plateHeight),
+          math.min(lo.z, box.min.z / 2));
+      hi.setValues(math.max(hi.x, box.max.x / 2),
+          math.max(hi.y, box.max.y * LegoUnits.plateHeight),
+          math.max(hi.z, box.max.z / 2));
+    }
+    final radius = (hi - lo).length / 2;
+    _rig.frame((lo + hi) * 0.5, radius * 2.6 + 6);
+  }
+
+  void _toast(String title, String detail) => ShadToaster.of(context).show(
+        ShadToast.destructive(
+          title: Text(title),
+          description: Text(detail),
+          alignment: Alignment.topCenter,
+        ),
+      );
+
+  /// Reemplaza la escena por el texto (deshacible). Si no es valido, avisa y
+  /// la escena actual queda intacta.
+  void _load(String source, {required String failure}) {
+    _input.stopStamping();
+    try {
+      _controller.loadJson(source);
+    } on BuildFormatException catch (error) {
+      _toast(failure, error.message);
+      return;
+    }
+    _frameBuild();
+  }
+
+  Future<void> _importFile() async {
+    final text = await pickTextFile();
+    if (text == null || !mounted) return;
+    _load(text, failure: 'No se pudo importar');
+  }
+
+  void _exportFile() => downloadText('construccion.json', _controller.exportJson());
+
+  Future<void> _loadExample(ExampleModel model) async {
+    final text = await rootBundle.loadString(model.asset);
+    if (!mounted) return;
+    _load(text, failure: 'No se pudo cargar');
+  }
+
+  void _newBuild() {
+    _input.stopStamping();
+    _controller.clearAll();
+  }
+
   @override
   void dispose() {
+    _autosave.dispose();
     _three.dispose();
     three.loading.clear();
     _controller.dispose();
@@ -125,6 +197,10 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             helpVisible: _showHelp,
             onClaim: _input.claimUi,
             onDone: _focus.requestFocus,
+            onNew: _newBuild,
+            onImport: _importFile,
+            onExport: _exportFile,
+            onExample: _loadExample,
             onToggleHelp: () => setState(() => _showHelp = !_showHelp),
           ),
         ),

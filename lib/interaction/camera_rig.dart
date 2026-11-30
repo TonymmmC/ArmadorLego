@@ -70,6 +70,12 @@ final class CameraRig {
 
   void focus(Vector3 point) => _goalTarget.setFrom(point);
 
+  /// Encuadra una construccion: objetivo en `center` y distancia dentro de los limites.
+  void frame(Vector3 center, double distance) {
+    _goalTarget.setFrom(center);
+    _goalDistance = distance.clamp(minDistance, maxDistance);
+  }
+
   /// Avanza el suavizado. Devuelve true si la camara se movio.
   bool update(double dt) {
     final t = 1 - math.exp(-sharpness * dt);
