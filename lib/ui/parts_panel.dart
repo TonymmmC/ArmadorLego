@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -304,7 +305,11 @@ final class _PartCardState extends State<_PartCard> {
       onExit: (_) => setState(() => _hover = false),
       // Pointer down crudo: la pieza se arrastra a la escena sin soltar.
       child: Listener(
-        onPointerDown: (_) => widget.input.pickFromPanel(type),
+        onPointerDown: (event) => widget.input.pickFromPanel(
+          type,
+          touch: event.kind == PointerDeviceKind.touch,
+          spawnAxis: Axis.horizontal,
+        ),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           decoration: BoxDecoration(

@@ -3,10 +3,10 @@
     "short_name": "brick_assembler",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#F4F4F5",
+    "theme_color": "#F4F4F5",
     "description": "Armador 3D de ladrillos LEGO en Flutter",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

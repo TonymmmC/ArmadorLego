@@ -7,10 +7,50 @@ import 'panel.dart';
 
 /// Tabla de controles. El docente la ve sin preguntar como se usa.
 final class HelpCard extends StatelessWidget {
-  const HelpCard({super.key, required this.onClaim, required this.onClose});
+  const HelpCard({
+    super.key,
+    required this.onClaim,
+    required this.onClose,
+    this.touch = false,
+    this.width = 400,
+  });
 
   final VoidCallback onClaim;
   final VoidCallback onClose;
+
+  /// Muestra los gestos tactiles en vez de mouse y teclado.
+  final bool touch;
+  final double width;
+
+  static const _touchRows = <_Row>[
+    _Row(LucideIcons.move, 'Mover pieza y lo encajado encima', [
+      [Kbd('Arrastrar')],
+    ]),
+    _Row(LucideIcons.mousePointerClick, 'Seleccionar pieza', [
+      [Kbd('Tocar')],
+    ]),
+    _Row(LucideIcons.rotate3d, 'Girar cámara', [
+      [Kbd('1 dedo')],
+    ]),
+    _Row(LucideIcons.hand, 'Desplazar cámara', [
+      [Kbd('2 dedos')],
+    ]),
+    _Row(LucideIcons.zoomIn, 'Zoom', [
+      [Kbd('Pellizcar')],
+    ]),
+    _Row(LucideIcons.crosshair, 'Centrar en la pieza', [
+      [Kbd('Doble toque')],
+    ]),
+    _Row(LucideIcons.stamp, 'Colocar varias', [
+      [Kbd('Tocar en el panel')],
+    ]),
+    _Row(LucideIcons.rotateCw, 'Rotar pieza', [
+      [_IconChip(LucideIcons.rotateCw)],
+    ]),
+    _Row(LucideIcons.trash2, 'Quitar pieza', [
+      [_IconChip(LucideIcons.trash2)],
+    ]),
+  ];
 
   static const _rows = <_Row>[
     _Row(LucideIcons.move, 'Mover pieza y lo encajado encima', [
@@ -54,8 +94,9 @@ final class HelpCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final border = theme.colorScheme.border;
+    final rows = touch ? _touchRows : _rows;
     return SizedBox(
-      width: 400,
+      width: width,
       child: FloatingPanel(
         onClaim: onClaim,
         padding: const EdgeInsets.fromLTRB(16, 10, 10, 8),
@@ -72,15 +113,15 @@ final class HelpCard extends StatelessWidget {
                           .copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
                 ),
                 ShadIconButton.ghost(
-                  width: 28,
-                  height: 28,
-                  iconSize: 14,
+                  width: touch ? 44 : 28,
+                  height: touch ? 44 : 28,
+                  iconSize: touch ? 18 : 14,
                   icon: const Icon(LucideIcons.x),
                   onPressed: onClose,
                 ),
               ]),
             ),
-            for (var i = 0; i < _rows.length; i++)
+            for (var i = 0; i < rows.length; i++)
               Container(
                 height: 34,
                 margin: const EdgeInsets.only(right: 6),
@@ -88,7 +129,7 @@ final class HelpCard extends StatelessWidget {
                   border:
                       i == 0 ? null : Border(top: BorderSide(color: border)),
                 ),
-                child: _HelpRow(_rows[i]),
+                child: _HelpRow(rows[i]),
               ),
           ],
         ),
@@ -297,10 +338,16 @@ final class _MousePainter extends CustomPainter {
 
 /// Pista contextual durante el arrastre.
 final class DragHint extends StatelessWidget {
-  const DragHint({super.key, required this.controller, required this.stamping});
+  const DragHint({
+    super.key,
+    required this.controller,
+    required this.stamping,
+    this.touch = false,
+  });
 
   final AssemblyController controller;
   final ValueListenable<bool> stamping;
+  final bool touch;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -333,7 +380,11 @@ final class DragHint extends StatelessWidget {
               child: Text(
                 !valid
                     ? 'No encaja aqui'
-                    : isStamping
+                    : touch
+                        ? (isStamping
+                            ? 'Tocar coloca'
+                            : 'Soltar para colocar')
+                        : isStamping
                         ? 'Clic coloca  ·  R rota  ·  Esc o clic derecho termina'
                         : 'R rota  ·  Esc cancela  ·  suelta en el panel para quitar',
                 style: theme.textTheme.small.copyWith(
