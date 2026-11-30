@@ -1,0 +1,248 @@
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../application/assembly_controller.dart';
+import '../application/example_models.dart';
+import '../interaction/viewport_input.dart';
+import 'file_menus.dart';
+import 'panel.dart';
+
+/// Lado de los botones flotantes. Mayor que el minimo tactil de 44 px.
+const double _size = 48;
+
+/// Botones flotantes de pantallas tactiles, sobre la barra inferior.
+///
+/// Izquierda: deshacer y rehacer, siempre visibles. Derecha: rotar y quitar
+/// mientras hay una pieza seleccionada o en el aire, y listo al colocar
+/// varias. Reemplazan R, Supr y Ctrl+Z / Ctrl+Y.
+final class TouchActions extends StatelessWidget {
+  const TouchActions({super.key, required this.controller, required this.input});
+
+  final AssemblyController controller;
+  final ViewportInput input;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => input.claimUi(),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([
+            controller,
+            input.selection,
+            input.stamping,
+            input.touchMode,
+          ]),
+          builder: (context, _) {
+            final idle = controller.drag == null;
+            final hasTarget =
+                input.selection.value != null || controller.drag != null;
+            final showContext = input.touchMode.value && hasTarget;
+            final showDone = input.touchMode.value && input.stamping.value;
+            return Row(children: [
+              _RoundButton(
+                icon: LucideIcons.undo2,
+                label: 'Deshacer',
+                onPressed: controller.canUndo && idle ? input.undo : null,
+              ),
+              const SizedBox(width: 8),
+              _RoundButton(
+                icon: LucideIcons.redo2,
+                label: 'Rehacer',
+                onPressed: controller.canRedo && idle ? input.redo : null,
+              ),
+              const Spacer(),
+              if (showDone) ...[
+                _DoneButton(onPressed: input.stopStamping),
+                const SizedBox(width: 8),
+              ],
+              if (showContext) ...[
+                _RoundButton(
+                  icon: LucideIcons.rotateCw,
+                  label: 'Rotar',
+                  onPressed: input.rotateCurrent,
+                ),
+                const SizedBox(width: 8),
+                _RoundButton(
+                  icon: LucideIcons.trash2,
+                  label: 'Quitar',
+                  onPressed: input.removeCurrent,
+                ),
+              ],
+            ]);
+          },
+        ),
+      );
+}
+
+final class _RoundButton extends StatelessWidget {
+  const _RoundButton(
+      {required this.icon, required this.label, required this.onPressed});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x1F000000), blurRadius: 10, offset: Offset(0, 3)),
+          ],
+        ),
+        child: ShadIconButton.outline(
+          width: _size,
+          height: _size,
+          iconSize: 20,
+          backgroundColor: scheme.card,
+          icon: Icon(icon),
+          onPressed: onPressed,
+        ),
+      ),
+    );
+  }
+}
+
+final class _DoneButton extends StatelessWidget {
+  const _DoneButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x1F000000), blurRadius: 10, offset: Offset(0, 3)),
+          ],
+        ),
+        child: ShadButton(
+          height: _size,
+          leading: const Icon(LucideIcons.check, size: 18),
+          onPressed: onPressed,
+          child: const Text('Listo'),
+        ),
+      );
+}
+
+/// Barra superior de pantallas chicas: archivo, ejemplos, piezas y menu de
+/// acciones menos usadas.
+final class CompactBar extends StatefulWidget {
+  const CompactBar({
+    super.key,
+    required this.controller,
+    required this.soundEnabled,
+    required this.partsOpen,
+    required this.onClaim,
+    required this.onToggleHelp,
+    required this.onToggleParts,
+    required this.onNew,
+    required this.onImport,
+    required this.onExport,
+    required this.onExample,
+  });
+
+  final AssemblyController controller;
+  final ValueNotifier<bool> soundEnabled;
+  final bool partsOpen;
+  final VoidCallback onClaim;
+  final VoidCallback onToggleHelp;
+  final VoidCallback onToggleParts;
+  final VoidCallback onNew;
+  final VoidCallback onImport;
+  final VoidCallback onExport;
+  final ValueChanged<ExampleModel> onExample;
+
+  @override
+  State<CompactBar> createState() => _CompactBarState();
+}
+
+final class _CompactBarState extends State<CompactBar> {
+  final ShadPopoverController _menu = ShadPopoverController();
+
+  @override
+  void dispose() {
+    _menu.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    return FloatingPanel(
+      onClaim: widget.onClaim,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: ListenableBuilder(
+        listenable: widget.soundEnabled,
+        builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
+          FileMenus(
+            controller: widget.controller,
+            onNew: widget.onNew,
+            onImport: widget.onImport,
+            onExport: widget.onExport,
+            onExample: widget.onExample,
+            onDone: () {},
+            size: 48,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 2),
+            child: Semantics(
+              button: true,
+              label: 'Piezas',
+              child: ShadIconButton.ghost(
+                width: 48,
+                height: 48,
+                iconSize: 20,
+                icon: const Icon(LucideIcons.list),
+                backgroundColor: widget.partsOpen ? scheme.accent : null,
+                onPressed: widget.onToggleParts,
+              ),
+            ),
+          ),
+          ShadPopover(
+            controller: _menu,
+            popover: (context) => SizedBox(
+              width: 200,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                _item(
+                  widget.soundEnabled.value
+                      ? LucideIcons.volumeX
+                      : LucideIcons.volume2,
+                  widget.soundEnabled.value ? 'Silenciar' : 'Activar sonido',
+                  () => widget.soundEnabled.value = !widget.soundEnabled.value,
+                ),
+                _item(LucideIcons.circleHelp, 'Controles', widget.onToggleHelp),
+              ]),
+            ),
+            child: ShadIconButton.ghost(
+              width: 48,
+              height: 48,
+              iconSize: 20,
+              icon: const Icon(LucideIcons.ellipsis),
+              onPressed: _menu.toggle,
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _item(IconData icon, String label, VoidCallback onPressed) =>
+      ShadButton.ghost(
+        width: double.infinity,
+        height: 44,
+        mainAxisAlignment: MainAxisAlignment.start,
+        leading: Icon(icon, size: 18),
+        onPressed: () {
+          _menu.hide();
+          onPressed();
+        },
+        child: Text(label),
+      );
+}

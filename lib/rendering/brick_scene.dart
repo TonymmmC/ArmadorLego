@@ -74,12 +74,17 @@ final class BrickScene {
     }
   }
 
+  /// True si la camara esta bajo el piso: desde ahi no se coloca nada.
+  bool get belowFloor => _belowFloor;
+  bool _belowFloor = false;
+
   void placeCamera(vm.Vector3 eye, vm.Vector3 target) {
+    _belowFloor = eye.y < 0;
     _camera.position.setValues(eye.x, eye.y, eye.z);
     _camera.lookAt(three.Vector3(target.x, target.y, target.z));
     _camera.updateMatrixWorld(true);
     // Desde abajo la placa taparia las piezas: solo se dibuja desde arriba.
-    _baseplate?.visible = eye.y >= 0;
+    _baseplate?.visible = !_belowFloor;
   }
 
   /// Rayo contra las piezas fijas; si no toca ninguna, contra la placa base.

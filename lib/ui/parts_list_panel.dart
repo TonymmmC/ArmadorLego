@@ -13,17 +13,21 @@ final class PartsListPanel extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onClaim,
+    this.initiallyOpen = false,
+    this.maxListHeight = 280,
   });
 
   final AssemblyController controller;
   final VoidCallback onClaim;
+  final bool initiallyOpen;
+  final double maxListHeight;
 
   @override
   State<PartsListPanel> createState() => _PartsListPanelState();
 }
 
 final class _PartsListPanelState extends State<PartsListPanel> {
-  bool _open = false;
+  late bool _open = widget.initiallyOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +81,7 @@ final class _PartsListPanelState extends State<PartsListPanel> {
                   )
                 else
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 280),
+                    constraints: BoxConstraints(maxHeight: widget.maxListHeight),
                     child: ListView.builder(
                       shrinkWrap: true,
                       padding: const EdgeInsets.symmetric(vertical: 4),

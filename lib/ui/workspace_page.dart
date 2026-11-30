@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -20,7 +21,9 @@ import 'help_card.dart';
 import 'panel.dart';
 import 'parts_list_panel.dart';
 import 'parts_panel.dart';
+import 'parts_sheet.dart';
 import 'toolbar.dart';
+import 'touch_controls.dart';
 
 /// Pantalla de trabajo: escena 3D a pantalla completa y paneles flotantes.
 final class WorkspacePage extends StatefulWidget {
@@ -41,11 +44,26 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   late final three.ThreeJS _three;
   BrickScene? _scene;
   bool _showHelp = true;
+  bool _compact = false;
+  bool _showParts = false;
+
+  /// Ancho bajo el cual el catalogo pasa a barra inferior. Cubre celulares y
+  /// tablets en vertical.
+  static const double compactBreakpoint = 900;
+
+  /// Celulares y tablets: dedo como entrada principal desde el inicio.
+  static final bool _touchFirst = const {
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+    TargetPlatform.fuchsia,
+  }.contains(defaultTargetPlatform);
 
   @override
   void initState() {
     super.initState();
     _input = ViewportInput(_controller, _rig, isOverTrash: _isOverTrash);
+    _input.touchMode.value = _touchFirst;
+    _showHelp = !_touchFirst;
     _controller.addListener(() => _scene?.sync());
     _autosave = Autosave(_controller, LocalBuildStore());
     if (_autosave.restore()) _frameBuild();
@@ -143,6 +161,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   @override
   void dispose() {
     _autosave.dispose();
+    _input.dispose();
     _three.dispose();
     three.loading.clear();
     _controller.dispose();
@@ -155,6 +174,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
         color: const Color(0xFFF4F4F5),
         child: LayoutBuilder(builder: (context, constraints) {
           _input.viewport = constraints.biggest;
+          _compact = constraints.maxWidth < compactBreakpoint || _touchFirst;
           return Focus(
             focusNode: _focus,
             autofocus: true,
@@ -178,6 +198,114 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   List<Widget> _layers() => [
         Positioned.fill(child: _three.build()),
         if (_scene == null) const Positioned.fill(child: _LoadingCover()),
+        ..._compact ? _compactLayers() : _desktopLayers(),
+      ];
+
+  /// Pantalla chica o tactil: catalogo en barra inferior, botones flotantes
+  /// sobre ella y una barra superior minima.
+  List<Widget> _compactLayers() {
+    final inset = MediaQuery.paddingOf(context);
+    final height = _input.viewport.height;
+    return [
+      Positioned(
+        right: 12 + inset.right,
+        top: 12 + inset.top,
+        child: CompactBar(
+          controller: _controller,
+          soundEnabled: _sounds.enabled,
+          partsOpen: _showParts,
+          onClaim: _input.claimUi,
+          // Ayuda y lista de piezas comparten el espacio bajo la barra.
+          onToggleHelp: () => setState(() {
+            _showHelp = !_showHelp;
+            if (_showHelp) _showParts = false;
+          }),
+          onToggleParts: () => setState(() {
+            _showParts = !_showParts;
+            if (_showParts) _showHelp = false;
+          }),
+          onNew: _newBuild,
+          onImport: _importFile,
+          onExport: _exportFile,
+          onExample: _loadExample,
+        ),
+      ),
+      if (_showParts)
+        Positioned(
+          right: 12 + inset.right,
+          top: 72 + inset.top,
+          child: PartsListPanel(
+            controller: _controller,
+            onClaim: _input.claimUi,
+            initiallyOpen: true,
+            maxListHeight: math.max(96.0, height * 0.3),
+          ),
+        ),
+      if (_showHelp)
+        Positioned(
+          left: 12 + inset.left,
+          right: 12 + inset.right,
+          top: 72 + inset.top,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: HelpCard(
+                touch: true,
+                width: double.infinity,
+                onClaim: _input.claimUi,
+                onClose: () => setState(() => _showHelp = false),
+              ),
+            ),
+          ),
+        ),
+      Positioned(
+        left: 0,
+        right: 0,
+        top: 72 + inset.top,
+        child: IgnorePointer(
+          child: Center(
+            child: DragHint(
+              controller: _controller,
+              stamping: _input.stamping,
+              touch: true,
+            ),
+          ),
+        ),
+      ),
+      Positioned(
+        left: 8 + inset.left,
+        right: 8 + inset.right,
+        bottom: 8 + inset.bottom,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: TouchActions(controller: _controller, input: _input),
+          ),
+          PartsSheet(
+            controller: _controller,
+            input: _input,
+            trashKey: _trashKey,
+            startOpen: height >= 600,
+          ),
+        ]),
+      ),
+    ];
+  }
+
+  List<Widget> _desktopLayers() => [
+        // Pantalla tactil grande con layout de escritorio: sin teclado, los
+        // botones de rotar, quitar y deshacer aparecen al tocar.
+        Positioned(
+          left: 312,
+          top: 16,
+          width: 360,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _input.touchMode,
+            builder: (context, touch, _) => touch
+                ? TouchActions(controller: _controller, input: _input)
+                : const SizedBox.shrink(),
+          ),
+        ),
         Positioned(
           left: 16,
           top: 16,

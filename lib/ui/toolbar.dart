@@ -3,9 +3,10 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../application/assembly_controller.dart';
 import '../application/example_models.dart';
+import 'file_menus.dart';
 import 'panel.dart';
 
-/// Deshacer, rehacer, vaciar, sonido y ayuda. Muestra el conteo de piezas.
+/// Archivo, ejemplos, deshacer, rehacer, sonido y ayuda.
 final class Toolbar extends StatelessWidget {
   const Toolbar({
     super.key,
@@ -35,29 +36,6 @@ final class Toolbar extends StatelessWidget {
   final VoidCallback onExport;
   final ValueChanged<ExampleModel> onExample;
 
-  Future<void> _confirmClear(BuildContext context) async {
-    final confirmed = await showShadDialog<bool>(
-      context: context,
-      builder: (context) => ShadDialog.alert(
-        title: const Text('Vaciar la placa?'),
-        description: const Text(
-            'Se quitan todas las piezas. Puedes recuperarlas con Deshacer.'),
-        actions: [
-          ShadButton.outline(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          ShadButton.destructive(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Vaciar'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed ?? false) controller.clearAll();
-    onDone();
-  }
-
   @override
   Widget build(BuildContext context) => FloatingPanel(
         onClaim: onClaim,
@@ -65,40 +43,19 @@ final class Toolbar extends StatelessWidget {
         child: ListenableBuilder(
           listenable: Listenable.merge([controller, soundEnabled]),
           builder: (context, _) {
-            final theme = ShadTheme.of(context);
-            final count = controller.assembly.brickCount;
             return Row(mainAxisSize: MainAxisSize.min, children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 6, right: 8),
-                child: ShadBadge.outline(
-                  child: Text('$count ${count == 1 ? 'pieza' : 'piezas'}'),
-                ),
+              FileMenus(
+                controller: controller,
+                onNew: onNew,
+                onImport: onImport,
+                onExport: onExport,
+                onExample: onExample,
+                onDone: onDone,
               ),
-              SizedBox(
-                height: 20,
-                child: ColoredBox(
-                  color: theme.colorScheme.border,
-                  child: const SizedBox(width: 1),
-                ),
-              ),
-              const SizedBox(width: 6),
-              _menu(LucideIcons.folderOpen, 'Archivo', [
-                _item(LucideIcons.filePlus, 'Nueva', onNew),
-                _item(LucideIcons.upload, 'Importar', onImport),
-                _item(LucideIcons.download, 'Exportar', onExport,
-                    enabled: count > 0),
-              ]),
-              _menu(LucideIcons.shapes, 'Ejemplos', [
-                for (final model in ExampleModel.all)
-                  _item(model.id == 'avion' ? LucideIcons.plane : LucideIcons.house,
-                      model.name, () => onExample(model)),
-              ]),
               _action(LucideIcons.undo2, 'Deshacer  Ctrl+Z',
                   controller.canUndo ? controller.undo : null),
               _action(LucideIcons.redo2, 'Rehacer  Ctrl+Y',
                   controller.canRedo ? controller.redo : null),
-              _action(LucideIcons.trash2, 'Vaciar la placa',
-                  count > 0 ? () => _confirmClear(context) : null),
               _action(
                   soundEnabled.value ? LucideIcons.volume2 : LucideIcons.volumeX,
                   soundEnabled.value ? 'Silenciar' : 'Activar sonido',
@@ -109,22 +66,6 @@ final class Toolbar extends StatelessWidget {
           },
         ),
       );
-
-  Widget _item(IconData icon, String label, VoidCallback onPressed,
-          {bool enabled = true}) =>
-      ShadContextMenuItem(
-        enabled: enabled,
-        leading: Icon(icon, size: 16),
-        onPressed: () {
-          onPressed();
-          onDone();
-        },
-        child: Text(label),
-      );
-
-  /// Boton de icono con tooltip que abre una lista de acciones debajo.
-  Widget _menu(IconData icon, String tip, List<Widget> items) =>
-      _MenuButton(icon: icon, tip: tip, items: items);
 
   Widget _action(IconData icon, String tip, VoidCallback? onPressed,
           {bool active = false}) =>
@@ -148,52 +89,6 @@ final class Toolbar extends StatelessWidget {
                     },
             );
           }),
-        ),
-      );
-}
-
-final class _MenuButton extends StatefulWidget {
-  const _MenuButton({required this.icon, required this.tip, required this.items});
-
-  final IconData icon;
-  final String tip;
-  final List<Widget> items;
-
-  @override
-  State<_MenuButton> createState() => _MenuButtonState();
-}
-
-final class _MenuButtonState extends State<_MenuButton> {
-  final ShadContextMenuController _menu = ShadContextMenuController();
-
-  @override
-  void dispose() {
-    _menu.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 2),
-        child: ShadContextMenu(
-          controller: _menu,
-          constraints: const BoxConstraints(minWidth: 160),
-          anchor: const ShadAnchorAuto(
-            offset: Offset(0, 6),
-            followerAnchor: Alignment.topRight,
-            targetAnchor: Alignment.bottomRight,
-          ),
-          items: widget.items,
-          child: ShadTooltip(
-            builder: (_) => Text(widget.tip),
-            child: ShadIconButton.ghost(
-              width: 32,
-              height: 32,
-              iconSize: 16,
-              icon: Icon(widget.icon),
-              onPressed: _menu.toggle,
-            ),
-          ),
         ),
       );
 }

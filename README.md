@@ -19,13 +19,36 @@ No hay un boton de "armar": el ensamblaje es manual, pieza por pieza.
 | Doble clic | Centrar la camara en la pieza |
 | `Ctrl+Z` / `Ctrl+Y` | Deshacer / rehacer |
 | `Esc` | Cancelar el arrastre |
-| Barra, menu Archivo > Nueva | Vaciar la escena (se deshace) |
-| Barra, menu Archivo > Exportar / Importar | Descargar o abrir un archivo `.json`; importar reemplaza la escena y se deshace |
-| Barra, menu Ejemplos | Cargar un modelo (avion, casa), reemplaza la escena y encuadra la camara |
 
 - Colocar varias: clic (sin arrastrar) en una pieza del panel. La guia sigue al cursor y cada clic coloca una copia. Esc, clic derecho u otro clic en la misma pieza terminan.
 - Copiar pieza y color: clic con la rueda sobre una pieza de la escena.
-- Lista de piezas: panel plegable bajo la barra (derecha). Muestra el total y la cantidad por pieza y color, de mayor a menor, y se actualiza al editar.
+- Barra superior (escritorio y movil): Archivo (Nueva, Importar, Exportar), Ejemplos (avion, casa) y deshacer, rehacer, sonido y ayuda. En ancho compacto, Piezas y la ayuda se abren desde la misma barra.
+- Nueva vacia la placa sin confirmar. Importar y Ejemplos reemplazan la escena y encuadran la camara. Las tres se deshacen.
+- Piezas: panel plegable con el total y la cantidad por pieza y color, de mayor a menor. El total solo aparece ahi.
+
+### Controles tactiles
+
+Celulares y tablets. Mismas acciones que el mouse, sin teclado.
+
+| Gesto | Accion |
+|-------|--------|
+| Arrastrar una pieza del panel hacia la escena | Crear la pieza y ubicarla |
+| Tocar una pieza del panel | Colocar varias: cada toque en la escena coloca una copia; `Listo` termina |
+| Arrastrar una pieza de la escena | Moverla con lo encajado encima; queda 84 px sobre el dedo |
+| Tocar una pieza de la escena | Seleccionarla |
+| Tocar el vacio | Quitar la seleccion |
+| Arrastrar con un dedo en el vacio | Girar la camara |
+| Dos dedos: pellizcar | Zoom |
+| Dos dedos: arrastrar | Desplazar la camara |
+| Doble toque en una pieza | Centrar la camara en ella |
+| Boton rotar | Rotar 90 grados la pieza seleccionada o en el aire |
+| Boton quitar | Quitar la pieza seleccionada o en el aire, con lo de encima |
+| Botones deshacer y rehacer | Siempre visibles, sobre la barra inferior |
+
+Con ancho menor a 900 px, o en Android e iOS, el catalogo pasa a una barra inferior
+plegable: categorias, piezas y colores en listas horizontales. Plegada muestra la pieza
+elegida, que tambien se arrastra. Mientras un dedo sostiene una pieza, la barra se pliega.
+En la barra, arrastrar hacia arriba saca la pieza y arrastrar de lado desplaza la lista.
 
 ## Arquitectura
 
@@ -35,7 +58,7 @@ Capas con dependencias en un solo sentido. El dominio no conoce Flutter ni el mo
 lib/
   domain/        Dart puro: grid LEGO, catalogo, construccion, encaje, historial
   application/   Casos de uso (AssemblyController). Unica puerta para cambiar el modelo
-  interaction/   Mouse y teclado -> camara y casos de uso. Camara orbital suavizada
+  interaction/   Mouse, teclado y tactil -> camara y casos de uso. Camara orbital suavizada
   rendering/     Adaptador a three_js. Unica capa que conoce el motor
   audio/         Sonidos de las acciones, a partir de eventos del controlador
   ui/            Paneles flotantes con shadcn_ui (blanco y negro)
@@ -140,6 +163,7 @@ flutter build web --release
 
 ## Pruebas
 
+`test/interaction/` cubre la lógica pura de gestos (toque o arrastre, sacar pieza del panel, pellizco). `test/ui/` cubre la barra inferior a 390 y 820 px.
 `test/domain/` cubre el encaje, las colisiones, las pilas, la rotacion, el historial,
 las celdas con stud (tiles y pendientes) y los studs fuera de celda (cono 2x2, hojas).
 
@@ -156,7 +180,6 @@ cuadradas 1x1 no. Plantas y animales usan su base real (1x1 o 2x2) y sobresalen.
 
 - Mas piezas LDraw (ventanas, puertas, ruedas) y conectores no stud (ejes, bisagras).
 - Version Windows y Android (mismo codigo; requiere toolchains nativos).
-- Gestos tactiles: pellizcar para zoom, dos dedos para girar.
 - Guardar y abrir construcciones en formato `.ldr`.
 - Instancias por GPU para construcciones de miles de piezas.
 
