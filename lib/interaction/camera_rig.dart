@@ -22,8 +22,11 @@ final class CameraRig {
         _distance = distance,
         _target = (target ?? Vector3.zero()).clone();
 
-  static const double minPitch = 0.08;
-  static const double maxPitch = math.pi / 2 - 0.02;
+  /// Rango simetrico: de mirar desde arriba a mirar desde abajo del piso.
+  /// Se queda a 0.05 rad de los polos para que el vector arriba de la
+  /// camara nunca sea paralelo a la vista (evita el salto del gimbal).
+  static const double maxPitch = math.pi / 2 - 0.05;
+  static const double minPitch = -maxPitch;
   static const double minDistance = 4;
   static const double maxDistance = 90;
   static const double sharpness = 14;
