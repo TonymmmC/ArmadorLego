@@ -35,6 +35,7 @@ final class BrickScene {
   final PlasticMaterials _materials = PlasticMaterials();
   final Map<BrickId, _BrickVisual> _visuals = {};
   final three.Raycaster _raycaster = three.Raycaster();
+  three.Mesh? _baseplate;
 
   three.Scene get _scene => _three.scene;
   three.Camera get _camera => _three.camera;
@@ -77,6 +78,8 @@ final class BrickScene {
     _camera.position.setValues(eye.x, eye.y, eye.z);
     _camera.lookAt(three.Vector3(target.x, target.y, target.z));
     _camera.updateMatrixWorld(true);
+    // Desde abajo la placa taparia las piezas: solo se dibuja desde arriba.
+    _baseplate?.visible = eye.y >= 0;
   }
 
   /// Rayo contra las piezas fijas; si no toca ninguna, contra la placa base.
@@ -92,14 +95,17 @@ final class BrickScene {
       return ScenePick(_toVm(hit.point!),
           brickId: hit.object!.userData['brickId'] as BrickId);
     }
+    // Con la camara bajo el piso no hay placa que tocar.
     final ground = rayAtHeight(0);
     if (ground == null || !_onBaseplate(ground)) return null;
     return ScenePick(ground);
   }
 
   /// Punto donde el ultimo rayo cruza el plano horizontal `y`.
+  /// Null si la camara esta bajo el piso: nada se coloca desde abajo.
   vm.Vector3? rayAtHeight(double y) {
     final ray = _raycaster.ray;
+    if (ray.origin.y < 0) return null;
     if (ray.direction.y.abs() < 1e-6) return null;
     final t = (y - ray.origin.y) / ray.direction.y;
     if (t <= 0) return null;
@@ -135,6 +141,7 @@ final class BrickScene {
     // La placa mide 0.2 de alto; su cara superior queda en y = 0.
     plate.position.setValues(0, -0.2, 0);
     plate.receiveShadow = true;
+    _baseplate = plate;
     _scene.add(plate);
   }
 
