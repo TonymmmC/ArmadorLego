@@ -9,8 +9,19 @@ import '../domain/grid.dart';
 import '../domain/placed_brick.dart';
 import '../rendering/brick_scene.dart';
 import 'camera_rig.dart';
+import 'touch_gestures.dart';
 
-enum _Mode { idle, pressingBrick, draggingBrick, orbiting, panning, stampPress }
+enum _Mode {
+  idle,
+  pressingBrick,
+  draggingBrick,
+  orbiting,
+  panning,
+  stampPress,
+  panelPress,
+  pinching,
+  ignored,
+}
 
 /// Traduce mouse, tactil y teclado a camara y casos de uso.
 ///
@@ -21,8 +32,15 @@ enum _Mode { idle, pressingBrick, draggingBrick, orbiting, panning, stampPress }
 /// pieza guia sigue al cursor y cada clic en la escena coloca una copia.
 /// Arrastrar sigue girando la camara. Esc, clic derecho o otro clic en la
 /// misma pieza del panel terminan el modo.
+///
+/// Tactil (entrada paralela, mismos casos de uso): un dedo en vacio gira,
+/// dos dedos acercan y desplazan, tocar una pieza la selecciona, arrastrarla
+/// la mueve sosteniendola sobre el dedo. En el panel, un toque activa la
+/// colocacion continua y cada toque en la escena coloca una copia.
 final class ViewportInput {
-  ViewportInput(this._controller, this.rig, {required this.isOverTrash});
+  ViewportInput(this._controller, this.rig, {required this.isOverTrash}) {
+    _controller.addListener(_syncSelection);
+  }
 
   static const double _dragThreshold = 4;
   static const Duration _doubleClick = Duration(milliseconds: 350);
@@ -46,6 +64,25 @@ final class ViewportInput {
 
   bool _uiClaimed = false;
 
+  // Estado tactil.
+  final Map<int, Offset> _touches = {};
+  List<int> _pinchIds = const [];
+  PinchTracker? _pinch;
+  bool _touch = false;
+  double _lift = 0;
+  BrickType? _pendingType;
+  Axis _spawnAxis = Axis.vertical;
+
+  /// True cuando la ultima entrada fue un dedo. La UI muestra los botones
+  /// flotantes que reemplazan R, Supr y Ctrl+Z.
+  final ValueNotifier<bool> touchMode = ValueNotifier(false);
+
+  /// Pieza seleccionada con un toque. Comparte el resaltado con `hovered`.
+  final ValueNotifier<BrickId?> selection = ValueNotifier(null);
+
+  /// True mientras un dedo sostiene una pieza en el aire.
+  final ValueNotifier<bool> carrying = ValueNotifier(false);
+
   /// True mientras dura la colocacion continua. La UI muestra la pista.
   final ValueNotifier<bool> stamping = ValueNotifier(false);
   int _stampTurns = 0;
@@ -55,13 +92,68 @@ final class ViewportInput {
 
   /// El panel de piezas arma un spawn; el siguiente pointer down lo usa.
   /// Si el clic termina sin arrastrar, empieza la colocacion continua.
-  void pickFromPanel(BrickType type) {
+  ///
+  /// Con un dedo la pieza se elige al soltar o al sacarla del panel: un
+  /// arrastre a lo largo de la lista la desplaza y no elige nada.
+  /// `spawnAxis` es el eje en que se saca la pieza del panel.
+  void pickFromPanel(BrickType type,
+      {bool touch = false, Axis spawnAxis = Axis.vertical}) {
     _reclickedStampType =
         stamping.value && _controller.selectedType == type;
     if (_mode == _Mode.idle) _controller.cancelDrag();
-    _controller.selectType(type);
+    if (touch) {
+      _pendingType = type;
+      _spawnAxis = spawnAxis;
+    } else {
+      _controller.selectType(type);
+    }
     _spawnArmed = true;
   }
+
+  void dispose() {
+    _controller.removeListener(_syncSelection);
+    touchMode.dispose();
+    selection.dispose();
+    carrying.dispose();
+    stamping.dispose();
+  }
+
+  /// La seleccion vive mientras `hovered` apunte a la misma pieza: deshacer,
+  /// quitar y mover la limpian sin codigo extra.
+  void _syncSelection() {
+    if (selection.value != null && _controller.hovered != selection.value) {
+      selection.value = null;
+    }
+  }
+
+  void _select(BrickId id) {
+    _controller.setHovered(id);
+    selection.value = id;
+  }
+
+  void _deselect() {
+    _controller.setHovered(null);
+    selection.value = null;
+  }
+
+  /// Boton rotar: la pieza en el aire o la seleccionada.
+  void rotateCurrent() => _rotate(turns: 1);
+
+  /// Boton quitar: la pieza en el aire (con su pila) o la seleccionada.
+  void removeCurrent() {
+    final drag = _controller.drag;
+    if (drag != null) {
+      _controller.cancelDrag();
+      if (!drag.isSpawn) _controller.removeStack(drag.group.anchorId);
+      return;
+    }
+    _removeHovered();
+  }
+
+  /// Deshacer y rehacer desde botones: igual que el teclado.
+  void undo() => _withoutGuide(_controller.undo);
+
+  void redo() => _withoutGuide(_controller.redo);
 
   void stopStamping() {
     if (!stamping.value) return;
@@ -74,16 +166,29 @@ final class ViewportInput {
   void claimUi() => _uiClaimed = true;
 
   void onPointerDown(PointerDownEvent event) {
+    final isTouch = event.kind == PointerDeviceKind.touch;
     final claimedByUi = _uiClaimed && !_spawnArmed;
     _uiClaimed = false;
-    if (claimedByUi || _mode != _Mode.idle || scene == null) return;
+    touchMode.value = isTouch;
+    if (claimedByUi || scene == null) return;
+    if (isTouch) _touches[event.pointer] = event.localPosition;
+    if (isTouch && _mode != _Mode.idle) {
+      _secondFinger();
+      return;
+    }
+    if (_mode != _Mode.idle) return;
+    _touch = isTouch;
     _pointer = event.pointer;
     _downAt = _lastAt = event.localPosition;
     _middlePressed = event.buttons & kMiddleMouseButton != 0;
     if (event.buttons & (kSecondaryButton | kMiddleMouseButton) != 0) {
       _mode = _Mode.panning;
     } else if (_spawnArmed) {
-      _startSpawn(event.localPosition);
+      if (_touch) {
+        _mode = _Mode.panelPress;
+      } else {
+        _startSpawn(event.localPosition);
+      }
     } else if (stamping.value) {
       _mode = _Mode.stampPress;
     } else {
@@ -91,7 +196,43 @@ final class ViewportInput {
     }
   }
 
+  /// Segundo dedo: con un gesto de camara en curso pasa a pellizco. Con una
+  /// pieza en el aire se ignora; los botones flotantes siguen activos.
+  void _secondFinger() {
+    _spawnArmed = false;
+    _pendingType = null;
+    const cameraModes = {
+      _Mode.orbiting,
+      _Mode.pressingBrick,
+      _Mode.stampPress,
+      _Mode.panelPress,
+    };
+    if (!cameraModes.contains(_mode) || _touches.length != 2) return;
+    _pressedId = null;
+    _pinchIds = _touches.keys.toList();
+    _pinch = PinchTracker(_touches[_pinchIds[0]]!, _touches[_pinchIds[1]]!);
+    _mode = _Mode.pinching;
+  }
+
+  void _updatePinch() {
+    final a = _touches[_pinchIds[0]];
+    final b = _touches[_pinchIds[1]];
+    if (a == null || b == null) return;
+    final step = _pinch?.update(a, b);
+    if (step == null) return;
+    final anchor = _pick(step.midpoint)?.point ?? scene?.rayAtHeight(0);
+    rig.zoomAt(step.scrollDelta, anchor);
+    rig.pan(step.midpointDelta.dx, step.midpointDelta.dy, viewport.height);
+  }
+
   void onPointerMove(PointerMoveEvent event) {
+    if (_touches.containsKey(event.pointer)) {
+      _touches[event.pointer] = event.localPosition;
+    }
+    if (_mode == _Mode.pinching) {
+      _updatePinch();
+      return;
+    }
     if (event.pointer != _pointer) return;
     final delta = event.localPosition - _lastAt;
     _lastAt = event.localPosition;
@@ -99,6 +240,8 @@ final class ViewportInput {
     switch (_mode) {
       case _Mode.stampPress:
         if (_movedPastThreshold) _mode = _Mode.orbiting;
+      case _Mode.panelPress:
+        _resolvePanelPress();
       case _Mode.pressingBrick:
         if (_movedPastThreshold) _startMove();
       case _Mode.draggingBrick:
@@ -108,6 +251,8 @@ final class ViewportInput {
       case _Mode.panning:
         rig.pan(delta.dx, delta.dy, viewport.height);
       case _Mode.idle:
+      case _Mode.pinching:
+      case _Mode.ignored:
         break;
     }
   }
@@ -119,14 +264,27 @@ final class ViewportInput {
   }
 
   void onPointerUp(PointerUpEvent event) {
+    _touches.remove(event.pointer);
+    if (_mode == _Mode.pinching) {
+      if (_touches.isEmpty) _reset();
+      return;
+    }
     if (event.pointer != _pointer) return;
     _lastGlobal = event.position;
     final wasClick = !_movedPastThreshold;
     switch (_mode) {
       case _Mode.draggingBrick:
+        final anchorId = _controller.drag?.group.anchorId;
         _finishDrag(event.position, wasClick: wasClick);
+        if (_touch && anchorId != null) _selectIfPlaced(anchorId);
       case _Mode.stampPress:
         _stampAt(event.localPosition);
+      case _Mode.panelPress:
+        if (wasClick) _tapPanelPiece();
+      case _Mode.pressingBrick:
+        if (_touch && wasClick) _select(_pressedId!);
+      case _Mode.orbiting:
+        if (_touch && wasClick) _deselect();
       case _Mode.panning:
         if (wasClick && _middlePressed) {
           _copyBrickAt(event.localPosition);
@@ -137,10 +295,15 @@ final class ViewportInput {
         break;
     }
     _reset();
-    _hoverAt(event.localPosition);
+    if (!_touch) _hoverAt(event.localPosition);
   }
 
   void onPointerCancel(PointerCancelEvent event) {
+    _touches.remove(event.pointer);
+    if (_mode == _Mode.pinching) {
+      if (_touches.isEmpty) _reset();
+      return;
+    }
     if (event.pointer != _pointer) return;
     _controller.cancelDrag();
     _reset();
@@ -148,6 +311,7 @@ final class ViewportInput {
 
   void onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
+    touchMode.value = false;
     final pick = _pick(event.localPosition);
     rig.zoomAt(event.scrollDelta.dy, pick?.point ?? scene?.rayAtHeight(0));
   }
@@ -191,7 +355,43 @@ final class ViewportInput {
     _mode = _Mode.pressingBrick;
   }
 
-  bool get _movedPastThreshold => (_lastAt - _downAt).distance > _dragThreshold;
+  bool get _movedPastThreshold => _touch
+      ? TouchGestures.exceedsSlop(_lastAt - _downAt)
+      : (_lastAt - _downAt).distance > _dragThreshold;
+
+  /// Dedo sobre una pieza del panel: decide entre sacarla a la escena,
+  /// desplazar la lista o tocar.
+  void _resolvePanelPress() {
+    switch (TouchGestures.classifyPanelDrag(_lastAt - _downAt,
+        spawnAxis: _spawnAxis)) {
+      case PanelDragIntent.pending:
+        break;
+      case PanelDragIntent.spawn:
+        _applyPendingType();
+        _startSpawn(_lastAt);
+      case PanelDragIntent.scroll:
+        _spawnArmed = false;
+        _pendingType = null;
+        _mode = _Mode.ignored;
+    }
+  }
+
+  void _applyPendingType() {
+    final type = _pendingType;
+    _pendingType = null;
+    if (type != null) _controller.selectType(type);
+  }
+
+  /// Toque en una pieza del panel: inicia o termina la colocacion continua.
+  void _tapPanelPiece() {
+    _applyPendingType();
+    _controller.cancelDrag();
+    _reclickedStampType ? stopStamping() : _startStamping();
+  }
+
+  void _selectIfPlaced(BrickId id) {
+    if (_controller.assembly.brickById(id) != null) _select(id);
+  }
 
   /// Sin boton apretado: en colocacion continua mueve la guia; si no,
   /// resalta la pieza bajo el cursor.
@@ -217,8 +417,11 @@ final class ViewportInput {
       _controller.beginSpawn(quarterTurns: _stampTurns, silent: true);
     }
     _grabDelta = vm.Vector2.zero();
+    _lift = 0;
     _dragAt(position);
+    final id = _controller.drag?.group.anchorId;
     _controller.endDrag();
+    if (_touch && id != null) _selectIfPlaced(id);
   }
 
   /// Deshacer no corre con una pieza en el aire: se quita la guia antes.
@@ -235,6 +438,7 @@ final class ViewportInput {
     _controller.beginSpawn(quarterTurns: _stampTurns);
     _grabDelta = vm.Vector2.zero();
     _mode = _Mode.draggingBrick;
+    _beginCarry();
     _dragAt(position);
   }
 
@@ -242,13 +446,23 @@ final class ViewportInput {
     _controller.setHovered(null);
     _controller.beginMove(_pressedId!);
     _mode = _Mode.draggingBrick;
+    if (_touch) _grabDelta = vm.Vector2.zero();
+    _beginCarry();
     _dragAt(_lastAt);
   }
 
+  /// Con un dedo la pieza se sostiene por encima para no taparla.
+  void _beginCarry() {
+    if (!_touch) return;
+    _lift = TouchGestures.liftPixels;
+    carrying.value = true;
+  }
+
   /// Convierte la posicion del cursor en el origen deseado del ancla.
-  void _dragAt(Offset position) {
+  void _dragAt(Offset touched) {
     final drag = _controller.drag;
     if (drag == null) return;
+    final position = touched.translate(0, -_lift);
     final anchor = drag.group.anchor;
     final hit = _pick(position, ignore: drag.group.ids);
     final topFace = _topFaceUnderRay(drag.group.ids);
@@ -355,14 +569,19 @@ final class ViewportInput {
         vm.Vector2(normal.x * half.x, normal.y * half.y);
   }
 
+  /// Con un dedo la pieza va sobre el dedo y no puede llegar a la barra: se
+  /// quita con el boton, no soltandola.
+  bool _overTrash(Offset globalPosition) =>
+      !_touch && isOverTrash(globalPosition);
+
   void _finishDrag(Offset globalPosition, {required bool wasClick}) {
     final drag = _controller.drag;
-    if (drag != null && drag.isSpawn && wasClick && isOverTrash(globalPosition)) {
+    if (drag != null && drag.isSpawn && wasClick && _overTrash(globalPosition)) {
       _controller.cancelDrag();
       _reclickedStampType ? stopStamping() : _startStamping();
       return;
     }
-    if (drag != null && isOverTrash(globalPosition)) {
+    if (drag != null && _overTrash(globalPosition)) {
       _controller.cancelDrag();
       if (!drag.isSpawn) _controller.removeStack(drag.group.anchorId);
       return;
@@ -444,6 +663,11 @@ final class ViewportInput {
     _pointer = null;
     _pressedId = null;
     _spawnArmed = false;
+    _pendingType = null;
+    _pinch = null;
+    _pinchIds = const [];
+    _lift = 0;
+    carrying.value = false;
   }
 
   static vm.Vector2 _centerOf(PlacedBrick brick) => vm.Vector2(
