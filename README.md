@@ -22,6 +22,7 @@ No hay un boton de "armar": el ensamblaje es manual, pieza por pieza.
 
 - Colocar varias: clic (sin arrastrar) en una pieza del panel. La guia sigue al cursor y cada clic coloca una copia. Esc, clic derecho u otro clic en la misma pieza terminan.
 - Copiar pieza y color: clic con la rueda sobre una pieza de la escena.
+- Lista de piezas: panel plegable bajo la barra (derecha). Muestra el total y la cantidad por pieza y color, de mayor a menor, y se actualiza al editar.
 
 ## Arquitectura
 
