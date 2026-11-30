@@ -9,6 +9,7 @@ import '../interaction/viewport_input.dart';
 import '../rendering/brick_scene.dart';
 import 'help_card.dart';
 import 'panel.dart';
+import 'parts_list_panel.dart';
 import 'parts_panel.dart';
 import 'toolbar.dart';
 
@@ -125,6 +126,14 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onClaim: _input.claimUi,
             onDone: _focus.requestFocus,
             onToggleHelp: () => setState(() => _showHelp = !_showHelp),
+          ),
+        ),
+        Positioned(
+          right: 16,
+          top: 72,
+          child: PartsListPanel(
+            controller: _controller,
+            onClaim: _input.claimUi,
           ),
         ),
         if (_showHelp)
