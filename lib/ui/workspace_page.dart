@@ -17,6 +17,7 @@ import '../interaction/camera_rig.dart';
 import '../interaction/viewport_input.dart';
 import '../platform/browser_io.dart';
 import '../rendering/brick_scene.dart';
+import '../rendering/canvas_fit.dart';
 import 'help_card.dart';
 import 'panel.dart';
 import 'parts_list_panel.dart';
@@ -169,8 +170,23 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     super.dispose();
   }
 
+  /// Ajusta el lienzo al nuevo tamano o densidad sin esperar al temporizador
+  /// del paquete.
+  Future<void> _fit(Size size, double dpr) async {
+    if (_scene == null) return;
+    await fitCanvas(_three, size, dpr);
+    if (mounted) setState(() {});
+  }
+
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) => CanvasFitObserver(
+        currentSize: () => _scene == null ? null : _three.screenSize,
+        currentDpr: () => _three.dpr,
+        onFit: _fit,
+        child: _buildViewport(context),
+      );
+
+  Widget _buildViewport(BuildContext context) => ColoredBox(
         color: const Color(0xFFF4F4F5),
         child: LayoutBuilder(builder: (context, constraints) {
           _input.viewport = constraints.biggest;
