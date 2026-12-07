@@ -164,4 +164,52 @@ void main() {
     expect(azimuth(), closeTo(az, 1e-6));
     expect((rig.target - before).length, greaterThan(0.1));
   });
+
+  group('rueda sobre la interfaz', () {
+    Future<void> pumpScene(WidgetTester tester) async {
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Listener(
+          onPointerSignal: input.onPointerSignal,
+          child: Stack(children: [
+            Positioned.fill(child: const SizedBox.expand()),
+            Positioned(
+              left: 0,
+              top: 0,
+              width: 100,
+              height: 400,
+              child: ListView(
+                key: const Key('panel'),
+                children: [
+                  for (var i = 0; i < 40; i++)
+                    SizedBox(height: 50, child: Text('$i')),
+                ],
+              ),
+            ),
+          ]),
+        ),
+      ));
+    }
+
+    testWidgets('la rueda sobre un panel con scroll no mueve la camara',
+        (tester) async {
+      await pumpScene(tester);
+      final start = distance();
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      pointer.hover(const Offset(50, 100));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 120)));
+      await tester.pump();
+      expect(distance(), start);
+    });
+
+    testWidgets('la rueda sobre la escena hace zoom', (tester) async {
+      await pumpScene(tester);
+      final start = distance();
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      pointer.hover(const Offset(500, 300));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await tester.pump();
+      expect(distance(), lessThan(start));
+    });
+  });
 }

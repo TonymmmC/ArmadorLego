@@ -471,7 +471,16 @@ final class ViewportInput {
 
   /// Rueda y touchpad. En web el pellizco llega como escala (ctrl + rueda) y
   /// el deslizamiento de dos dedos como rueda con deltas finos.
+  ///
+  /// El `Listener` de la escena envuelve tambien los paneles. Por eso la
+  /// camara se registra en el resolutor de senales: si un panel con scroll
+  /// ya reclamo la rueda, la camara no la recibe.
   void onPointerSignal(PointerSignalEvent event) {
+    GestureBinding.instance.pointerSignalResolver
+        .register(event, _handleSignal);
+  }
+
+  void _handleSignal(PointerSignalEvent event) {
     if (event is PointerScaleEvent) {
       touchMode.value = false;
       _zoomAtCursor(
