@@ -49,7 +49,7 @@ final class ViewportInput {
   final CameraRig rig;
   final bool Function(Offset globalPosition) isOverTrash;
 
-  BrickScene? scene;
+  ScenePicker? scene;
   Size viewport = Size.zero;
 
   _Mode _mode = _Mode.idle;
@@ -63,6 +63,9 @@ final class ViewportInput {
   DateTime _lastClickAt = DateTime(0);
 
   bool _uiClaimed = false;
+  bool _dragPending = false;
+  bool _hoverPending = false;
+  vm.Vector3? _pinchAnchor;
 
   // Estado tactil.
   final Map<int, Offset> _touches = {};
@@ -207,6 +210,7 @@ final class ViewportInput {
       _secondFinger();
       return;
     }
+    if (isTouch && _touches.length > 1) return;
     if (_mode != _Mode.idle) return;
     _touch = isTouch;
     _pointer = event.pointer;
@@ -227,22 +231,37 @@ final class ViewportInput {
     }
   }
 
-  /// Segundo dedo: con un gesto de camara en curso pasa a pellizco. Con una
-  /// pieza en el aire se ignora; los botones flotantes siguen activos.
+  /// Segundo dedo: cancela limpio lo que hacia el primero (pieza en el aire,
+  /// toque pendiente, orbita) y pasa a pellizco y desplazamiento. Un tercer
+  /// dedo se ignora. Si se suelta un dedo y vuelve a apoyarse, el pellizco
+  /// retoma sin saltos.
   void _secondFinger() {
+    if (_touches.length != 2) return;
+    if (_mode != _Mode.pinching) _cancelOneFingerAction();
+    _pinchIds = _touches.keys.toList();
+    final a = _touches[_pinchIds[0]]!, b = _touches[_pinchIds[1]]!;
+    _pinch = PinchTracker(a, b);
+    // El zoom se ancla a un punto fijo del suelo bajo los dedos al empezar:
+    // si el ancla cambiara con cada lectura, la camara saltaria.
+    final mid = (a + b) / 2;
+    _pinchAnchor = viewport.isEmpty
+        ? null
+        : scene?.groundAt(mid.dx / viewport.width * 2 - 1,
+            -(mid.dy / viewport.height * 2 - 1));
+    _mode = _Mode.pinching;
+  }
+
+  /// Deshace lo que el primer dedo habia empezado, sin dejar rastro.
+  void _cancelOneFingerAction() {
     _spawnArmed = false;
     _pendingType = null;
-    const cameraModes = {
-      _Mode.orbiting,
-      _Mode.pressingBrick,
-      _Mode.stampPress,
-      _Mode.panelPress,
-    };
-    if (!cameraModes.contains(_mode) || _touches.length != 2) return;
     _pressedId = null;
-    _pinchIds = _touches.keys.toList();
-    _pinch = PinchTracker(_touches[_pinchIds[0]]!, _touches[_pinchIds[1]]!);
-    _mode = _Mode.pinching;
+    _dragPending = false;
+    _lift = 0;
+    carrying.value = false;
+    // Con una construccion por agregar, el grupo se conserva: el segundo dedo
+    // solo mueve la camara.
+    if (_controller.drag != null && !adding.value) _controller.cancelDrag();
   }
 
   void _updatePinch() {
@@ -251,9 +270,21 @@ final class ViewportInput {
     if (a == null || b == null) return;
     final step = _pinch?.update(a, b);
     if (step == null) return;
-    final anchor = _pick(step.midpoint)?.point ?? scene?.rayAtHeight(0);
-    rig.zoomAt(step.scrollDelta, anchor);
+    rig.zoomAt(step.scrollDelta.clamp(-300.0, 300.0), _pinchAnchor);
     rig.pan(step.midpointDelta.dx, step.midpointDelta.dy, viewport.height);
+  }
+
+  /// Aplica lo pendiente del cuadro: un solo calculo de punteria por cuadro
+  /// aunque lleguen varios eventos de movimiento. Lo llama la escena.
+  void flush() {
+    if (_dragPending) {
+      _dragPending = false;
+      if (_mode == _Mode.draggingBrick) _dragAt(_lastAt);
+    }
+    if (_hoverPending) {
+      _hoverPending = false;
+      if (_mode == _Mode.idle) _hoverAt(_lastAt);
+    }
   }
 
   void onPointerMove(PointerMoveEvent event) {
@@ -276,7 +307,7 @@ final class ViewportInput {
       case _Mode.pressingBrick:
         if (_movedPastThreshold) _startMove();
       case _Mode.draggingBrick:
-        _dragAt(_lastAt);
+        _dragPending = true;
       case _Mode.orbiting:
         rig.orbit(delta.dx, delta.dy);
       case _Mode.panning:
@@ -291,7 +322,7 @@ final class ViewportInput {
   void onPointerHover(PointerHoverEvent event) {
     _lastAt = event.localPosition;
     _lastGlobal = event.position;
-    if (_mode == _Mode.idle) _hoverAt(event.localPosition);
+    if (_mode == _Mode.idle) _hoverPending = true;
   }
 
   void onPointerUp(PointerUpEvent event) {
@@ -303,6 +334,7 @@ final class ViewportInput {
     if (event.pointer != _pointer) return;
     _lastGlobal = event.position;
     final wasClick = !_movedPastThreshold;
+    flush();
     switch (_mode) {
       case _Mode.draggingBrick:
         final anchorId = _controller.drag?.group.anchorId;
@@ -750,6 +782,8 @@ final class ViewportInput {
     _pendingType = null;
     _pinch = null;
     _pinchIds = const [];
+    _pinchAnchor = null;
+    _dragPending = false;
     _lift = 0;
     carrying.value = false;
   }
