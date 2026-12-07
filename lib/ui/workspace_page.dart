@@ -7,6 +7,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:three_js/three_js.dart' as three;
 import 'package:vector_math/vector_math_64.dart' as vm;
 
+import '../application/app_settings.dart';
 import '../application/assembly_controller.dart';
 import '../application/autosave.dart';
 import '../application/example_models.dart';
@@ -46,6 +47,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   late final Autosave _autosave;
   late final three.ThreeJS _three;
   late final RenderGovernor _governor;
+  late final AppSettings _settings;
   final Stopwatch _clock = Stopwatch()..start();
 
   /// Contador de FPS: `?fps=1` en la direccion.
@@ -81,8 +83,12 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       'high' => RenderQuality.high,
       _ => null,
     };
+    _settings = AppSettings(LocalSettingsStore(), touchFirst: _touchFirst);
     _governor = RenderGovernor(touchFirst: _touchFirst, forced: forced)
       ..onQuality = _onQuality;
+    _governor.choose(_qualityOf(_settings.quality));
+    _settings.addListener(
+        () => _governor.choose(_qualityOf(_settings.quality)));
     _input = ViewportInput(_controller, _rig, isOverTrash: _isOverTrash);
     _input.touchMode.value = _touchFirst;
     _showHelp = !_touchFirst;
@@ -106,6 +112,13 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     );
     _three.customRenderer = _renderIfNeeded;
   }
+
+  static RenderQuality? _qualityOf(QualityChoice choice) => switch (choice) {
+        QualityChoice.auto => null,
+        QualityChoice.high => RenderQuality.high,
+        QualityChoice.medium => RenderQuality.medium,
+        QualityChoice.low => RenderQuality.low,
+      };
 
   Future<void> _setupScene() async {
     final scene = BrickScene(_three, _controller, _governor);
@@ -175,7 +188,9 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   /// La calidad bajo sola: cambia densidad, sombras y materiales.
   void _onQuality(RenderQuality quality) {
-    _scene?.applyQuality();
+    // Antes de armar la escena el lienzo toma la calidad al crearse.
+    if (_scene == null) return;
+    _scene!.applyQuality();
     final media = MediaQuery.maybeOf(context);
     if (media != null) _fit(media.size, _governor.dprFor(media.devicePixelRatio));
   }
@@ -453,6 +468,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           onImportLdraw: _importLdraw,
           onAddBuild: _addBuild,
           onBaseSize: _setBaseSize,
+          settings: _settings,
         ),
       ),
       if (_showParts)
@@ -561,6 +577,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onToggleHelp: () => setState(() => _showHelp = !_showHelp),
             erasing: _input.erasing,
             onToggleErase: _input.toggleErase,
+            settings: _settings,
           ),
         ),
         Positioned(

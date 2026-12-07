@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../application/app_settings.dart';
 import '../application/assembly_controller.dart';
 import '../application/example_models.dart';
 import '../interaction/viewport_input.dart';
 import 'file_menus.dart';
 import 'panel.dart';
+import 'settings_menu.dart';
 
 /// Lado de los botones flotantes. Mayor que el minimo tactil de 44 px.
 const double _size = 48;
@@ -360,7 +362,11 @@ final class CompactBar extends StatefulWidget {
     this.onImportLdraw,
     this.onAddBuild,
     this.onBaseSize,
+    this.settings,
   });
+
+  /// Calidad y tamano de la interfaz: se eligen en el menu de ajustes.
+  final AppSettings? settings;
 
   final AssemblyController controller;
   final ValueNotifier<bool> soundEnabled;
@@ -438,6 +444,12 @@ final class _CompactBarState extends State<CompactBar> {
                   () => widget.soundEnabled.value = !widget.soundEnabled.value,
                 ),
                 _item(LucideIcons.circleHelp, 'Controles', widget.onToggleHelp),
+                if (widget.settings != null) ...[
+                  const ShadSeparator.horizontal(
+                      margin: EdgeInsets.symmetric(vertical: 4)),
+                  SettingsMenu(
+                      settings: widget.settings!, onPicked: _menu.hide),
+                ],
               ]),
             ),
             child: ShadIconButton.ghost(

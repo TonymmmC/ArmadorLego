@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import '../application/app_settings.dart';
 import '../application/autosave.dart';
 
 JSObject get _document => globalContext.getProperty<JSObject>('document'.toJS);
@@ -50,6 +51,37 @@ final class LocalBuildStore implements BuildStore {
           _document.getProperty<JSString>('visibilityState'.toJS).toDart;
       if (state == 'hidden') callback();
     }).toJS);
+  }
+}
+
+/// Ajustes del usuario en `localStorage`.
+final class LocalSettingsStore implements SettingsStore {
+  JSObject? get _storage {
+    try {
+      return globalContext.getProperty<JSObject>('localStorage'.toJS);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  String? read(String key) {
+    try {
+      return _storage
+          ?.callMethod<JSString?>('getItem'.toJS, key.toJS)
+          ?.toDart;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void write(String key, String value) {
+    try {
+      _storage?.callMethod<JSAny?>('setItem'.toJS, key.toJS, value.toJS);
+    } catch (_) {
+      // Almacenamiento bloqueado: la eleccion solo dura la sesion.
+    }
   }
 }
 

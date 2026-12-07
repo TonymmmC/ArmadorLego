@@ -236,4 +236,81 @@ void main() {
     }
     expect(g.baseScale, 1);
   });
+
+  group('eleccion del menu', () {
+    test('Baja y Alta fijan la calidad aunque los cuadros digan otra cosa', () {
+      final g = make(touch: false);
+      g.choose(RenderQuality.low);
+      expect(g.quality, RenderQuality.low);
+      var t = 0.0;
+      for (var i = 0; i < 1000; i++) {
+        t += 1 / 60;
+        g.rendered(t);
+      }
+      expect(g.quality, RenderQuality.low);
+      g.choose(RenderQuality.high);
+      for (var i = 0; i < 100; i++) {
+        t += 0.1;
+        g.rendered(t);
+      }
+      expect(g.quality, RenderQuality.high);
+    });
+
+    test('Media tiene sombras, materiales simples y menos densidad que Alta', () {
+      final g = make(touch: false);
+      g.choose(RenderQuality.medium);
+      expect(g.shadowMapSize, greaterThan(0));
+      expect(g.simpleMaterials, isTrue);
+      expect(g.dprFor(3), lessThan(2.0));
+      expect(g.dprFor(3), greaterThan(1.0));
+    });
+
+    test('Auto en celular vuelve a arrancar en baja y sube con los cuadros', () {
+      final g = make();
+      g.choose(RenderQuality.high);
+      g.choose(null);
+      expect(g.quality, RenderQuality.low);
+      var t = 0.0;
+      for (var i = 0; i < 500; i++) {
+        t += 1 / 60;
+        g.rendered(t);
+      }
+      expect(g.quality, RenderQuality.high);
+    });
+
+    test('Auto en escritorio vuelve a alta', () {
+      final g = make(touch: false);
+      g.choose(RenderQuality.low);
+      g.choose(null);
+      expect(g.quality, RenderQuality.high);
+    });
+
+    test('cada cambio avisa una vez', () {
+      final g = make(touch: false);
+      final seen = <RenderQuality>[];
+      g.onQuality = seen.add;
+      g.choose(RenderQuality.low);
+      g.choose(RenderQuality.low);
+      g.choose(RenderQuality.medium);
+      expect(seen, [RenderQuality.low, RenderQuality.medium]);
+    });
+
+    test('con ?q= en la direccion el menu no cambia nada', () {
+      final g = RenderGovernor(touchFirst: true, forced: RenderQuality.low);
+      g.choose(RenderQuality.high);
+      expect(g.quality, RenderQuality.low);
+      g.choose(null);
+      expect(g.quality, RenderQuality.low);
+    });
+
+    test('la luz de relleno se apaga solo en baja', () {
+      final g = make(touch: false);
+      expect(g.fillLight, isTrue);
+      g.choose(RenderQuality.medium);
+      expect(g.fillLight, isTrue);
+      g.choose(RenderQuality.low);
+      expect(g.fillLight, isFalse);
+    });
+  });
 }
+

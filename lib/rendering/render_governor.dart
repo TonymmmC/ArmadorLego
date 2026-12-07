@@ -6,6 +6,9 @@ enum RenderQuality {
   /// Sombras y la densidad que el equipo soporte.
   high,
 
+  /// Sombras y materiales simples, con menos densidad.
+  medium,
+
   /// Sin sombras, materiales simples y densidad 1: para celulares lentos.
   low,
 }
@@ -31,7 +34,8 @@ final class RenderGovernor {
     this.upFps = 52,
     this.upSeconds = 6,
     RenderQuality? forced,
-  })  : _quality = forced ??
+  })  : _urlLocked = forced != null,
+        _quality = forced ??
             (touchFirst ? RenderQuality.low : RenderQuality.high),
         _locked = forced != null,
         lightGeometry = touchFirst || forced == RenderQuality.low;
@@ -86,7 +90,10 @@ final class RenderGovernor {
   }
 
   RenderQuality _quality;
-  final bool _locked;
+  bool _locked;
+
+  /// La calidad viene fija desde la direccion (`?q=`): el menu no la cambia.
+  final bool _urlLocked;
   RenderQuality get quality => _quality;
 
   bool _viewDirty = true;
@@ -117,6 +124,7 @@ final class RenderGovernor {
   double dprFor(double deviceDpr) {
     final cap = switch (_quality) {
       RenderQuality.low => 1.0,
+      RenderQuality.medium => touchFirst ? 1.25 : 1.5,
       RenderQuality.high => touchFirst ? 1.5 : 2.0,
     };
     return math.max(_renderScale, math.min(deviceDpr, cap) * _renderScale);
@@ -125,10 +133,37 @@ final class RenderGovernor {
   /// Tamaño del mapa de sombras. 0 = sin sombras.
   int get shadowMapSize => switch (_quality) {
         RenderQuality.low => 0,
+        RenderQuality.medium => 1024,
         RenderQuality.high => touchFirst ? 1024 : 2048,
       };
 
-  bool get simpleMaterials => _quality == RenderQuality.low;
+  /// Lambert en vez de Phong: mas barato por pixel.
+  bool get simpleMaterials => _quality != RenderQuality.high;
+
+  /// La luz de relleno se apaga en calidad baja.
+  bool get fillLight => _quality != RenderQuality.low;
+
+  /// Aplica la eleccion del menu. `null` es Auto: arranca como un equipo
+  /// nuevo y vuelve a medir. Con la calidad fija en la direccion no hace nada.
+  void choose(RenderQuality? choice) {
+    if (_urlLocked) return;
+    _slowWindows = 0;
+    _spareSeconds = 0;
+    if (choice == null) {
+      _locked = false;
+      _demoted = false;
+      _baseScale = 1;
+      _setIfChanged(touchFirst ? RenderQuality.low : RenderQuality.high);
+      return;
+    }
+    _locked = true;
+    _baseScale = 1;
+    _setIfChanged(choice);
+  }
+
+  void _setIfChanged(RenderQuality value) {
+    if (value != _quality) _setQuality(value);
+  }
 
   /// La cámara u otra cosa visible cambió: hay que dibujar.
   void markView() => _viewDirty = true;

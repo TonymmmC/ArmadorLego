@@ -67,6 +67,7 @@ final class BrickScene implements ScenePicker {
   final List<three.Mesh> _baseplate = [];
   three.DirectionalLight? _sun;
   three.DirectionalLight? _fill;
+  three.HemisphereLight? _hemi;
   int _builtBaseSize = 0;
   final List<three.Mesh> _fixedMeshes = [];
 
@@ -378,7 +379,12 @@ final class BrickScene implements ScenePicker {
     }
     _materials.simple = governor.simpleMaterials;
     // Una luz menos por pixel en calidad baja.
-    _fill?.visible = !governor.simpleMaterials;
+    _fill?.visible = governor.fillLight;
+    // Sin sombras ni brillo, el volumen sale del contraste entre la luz
+    // direccional y la ambiente: mas sol y menos ambiente en calidad baja.
+    final flat = governor.quality == RenderQuality.low;
+    _hemi?.intensity = flat ? 0.45 : 0.75;
+    _sun?.intensity = flat ? 1.75 : 1.25;
     _flatGround = null;
     final ground = _groundMaterial();
     for (final plate in _baseplate) {
@@ -485,7 +491,9 @@ final class BrickScene implements ScenePicker {
   }
 
   void _addLights() {
-    _scene.add(three.HemisphereLight(0xFFFFFF, 0x7D8590, 0.75));
+    final hemi = three.HemisphereLight(0xFFFFFF, 0x7D8590, 0.75);
+    _hemi = hemi;
+    _scene.add(hemi);
     final sun = three.DirectionalLight(0xFFFFFF, 1.25);
     sun.position.setValues(14, 30, 10);
     sun.castShadow = true;
