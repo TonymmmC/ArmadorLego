@@ -110,10 +110,57 @@ final class BrickScene implements ScenePicker {
     _three.camera = three.PerspectiveCamera(
         42, _three.width / _three.height, 0.1, 400);
     _addLights();
-    await _parts.load([_baseplatePartFor(_controller.baseSize)]);
+    if (!_flatBaseplate) {
+      await _parts.load([_baseplatePartFor(_controller.baseSize)]);
+    }
     _three.renderer?.shadowMap.autoUpdate = false;
     applyQuality();
     sync();
+  }
+
+  /// Con mallas livianas la placa base es un plano con los studs dibujados
+  /// en una textura: ahorra decenas de miles de triangulos.
+  bool get _flatBaseplate => governor.lightGeometry;
+
+  three.Material? _flatGround;
+
+  /// Material del suelo: verde liso, o con studs pintados en la version plana.
+  three.Material _groundMaterial() {
+    if (!_flatBaseplate) {
+      return _materials.of(BrickPalette.green.rgb, BrickLook.normal);
+    }
+    return _flatGround ??= _buildFlatGround();
+  }
+
+  three.Material _buildFlatGround() {
+    const stud = 16, cells = 8, side = stud * cells;
+    final data = Uint8List(side * side * 4);
+    const base = BrickPalette.green;
+    final r = (base.rgb >> 16) & 0xFF, g = (base.rgb >> 8) & 0xFF, b = base.rgb & 0xFF;
+    for (var y = 0; y < side; y++) {
+      for (var x = 0; x < side; x++) {
+        final dx = (x % stud) + 0.5 - stud / 2, dy = (y % stud) + 0.5 - stud / 2;
+        final d = math.sqrt(dx * dx + dy * dy);
+        // Tope claro, borde oscuro y fondo liso: se lee como stud a distancia.
+        final k = d < 4.6 ? 1.18 : (d < 6.2 ? 0.72 : 1.0);
+        final i = (y * side + x) * 4;
+        data[i] = (r * k).clamp(0, 255).round();
+        data[i + 1] = (g * k).clamp(0, 255).round();
+        data[i + 2] = (b * k).clamp(0, 255).round();
+        data[i + 3] = 255;
+      }
+    }
+    final texture = three.DataTexture(data, side, side, three.RGBAFormat,
+        three.UnsignedByteType, null, three.RepeatWrapping, three.RepeatWrapping,
+        three.LinearFilter, three.LinearMipmapLinearFilter, null, three.SRGBColorSpace);
+    texture.generateMipmaps = true;
+    texture.repeat.setValues(_controller.baseSize / cells, _controller.baseSize / cells);
+    texture.needsUpdate = true;
+    final material = _materials.simple
+        ? three.MeshLambertMaterial.fromMap({'map': texture})
+        : three.MeshPhongMaterial.fromMap(
+            {'map': texture, 'shininess': 20.0, 'specular': 0x222222});
+    return material;
   }
 
   static String _baseplatePartFor(int size) =>
@@ -137,7 +184,7 @@ final class BrickScene implements ScenePicker {
     if (_builtBaseSize != _controller.baseSize) {
       governor.markScene();
       final part = _baseplatePartFor(_controller.baseSize);
-      if (_parts.has(part)) {
+      if (_flatBaseplate || _parts.has(part)) {
         _buildBaseplate();
       } else {
         _parts.load([part]).then((_) => sync(), onError: (_) {});
@@ -306,7 +353,8 @@ final class BrickScene implements ScenePicker {
     _materials.simple = governor.simpleMaterials;
     // Una luz menos por pixel en calidad baja.
     _fill?.visible = !governor.simpleMaterials;
-    final ground = _materials.of(BrickPalette.green.rgb, BrickLook.normal);
+    _flatGround = null;
+    final ground = _groundMaterial();
     for (final plate in _baseplate) {
       plate.receiveShadow = size > 0;
       plate.material = ground;
@@ -496,6 +544,20 @@ final class BrickScene implements ScenePicker {
     }
     _baseplate.clear();
     final size = _controller.baseSize;
+    if (_flatBaseplate) {
+      _flatGround = null;
+      final plate = three.Mesh(
+          three.BoxGeometry(size.toDouble(), 0.2, size.toDouble()),
+          _groundMaterial());
+      plate.position.setValues(0, -0.1, 0);
+      plate.receiveShadow = true;
+      plate.visible = !_belowFloor;
+      _baseplate.add(plate);
+      _scene.add(plate);
+      _builtBaseSize = size;
+      _fitShadowCamera(size);
+      return;
+    }
     final material = _materials.of(BrickPalette.green.rgb, BrickLook.normal);
     final centers = size == 32 ? [0.0] : [-16.0, 0.0, 16.0];
     for (final cx in centers) {
@@ -513,6 +575,10 @@ final class BrickScene implements ScenePicker {
       }
     }
     _builtBaseSize = size;
+    _fitShadowCamera(size);
+  }
+
+  void _fitShadowCamera(int size) {
     final range = size * 0.62;
     final shadowCam = _sun!.shadow!.camera as three.OrthographicCamera;
     shadowCam

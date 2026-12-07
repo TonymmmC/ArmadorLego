@@ -71,6 +71,11 @@ await evaluate(`localStorage.setItem('armador-lego-3d:construccion', ${JSON.stri
 await send('Emulation.setCPUThrottlingRate', { rate: Number(cpu) });
 await send('Page.navigate', { url: base + '?' + query });
 await sleep(30000);
+if (process.env.SHOT) {
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(shot.data, 'base64'));
+  if (process.env.SHOT_ONLY) { await send('Browser.close').catch(() => {}); server.close(); process.exit(0); }
+}
 
 const touch = (type, pts) => send('Input.dispatchTouchEvent', { type,
   touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })) });
