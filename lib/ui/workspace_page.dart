@@ -326,6 +326,13 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     _load(text, failure: 'No se pudo cargar', animate: true);
   }
 
+  /// Reproduce el armado de la construccion actual con la velocidad elegida.
+  void _replayBuild() {
+    _input.stopStamping();
+    _controller.replayBuild(
+        piecesPerSecond: _settings.buildSpeed.piecesPerSecond);
+  }
+
   double _lastSnap = -1;
 
   /// Avanza el armado animado y suena el encaje a lo sumo 8 veces por segundo.
@@ -563,6 +570,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           onDownload: _downloadFile,
           onExample: _loadExample,
           onAddBuild: _addBuild,
+          onReplay: _replayBuild,
           settings: _settings,
           onBaseChanged: _onBaseChanged,
         ),
@@ -669,6 +677,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onDownload: _downloadFile,
             onExample: _loadExample,
             onAddBuild: _addBuild,
+            onReplay: _replayBuild,
             onToggleHelp: () => setState(() => _showHelp = !_showHelp),
             erasing: _input.erasing,
             onToggleErase: _input.toggleErase,

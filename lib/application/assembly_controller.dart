@@ -146,6 +146,14 @@ final class AssemblyController extends ChangeNotifier {
     return shown.length;
   }
 
+  /// Reproduce el armado de la construccion actual, de abajo hacia arriba.
+  /// No toca las piezas, el historial ni la revision. Sin piezas no hace nada.
+  void replayBuild({required double piecesPerSecond}) {
+    if (assembly.brickCount == 0 || _drag != null) return;
+    _reveal = BuildReveal(assembly.bricks, piecesPerSecond: piecesPerSecond);
+    notifyListeners();
+  }
+
   /// Termina el armado animado: todas las piezas quedan visibles.
   void skipReveal() {
     if (_reveal == null) return;
@@ -403,6 +411,7 @@ final class AssemblyController extends ChangeNotifier {
     if (width < minBaseWidth || depth < minBaseDepth) return false;
     _drag = null;
     _hovered = null;
+    _reveal = null;
     _applyBase(next);
     // Las ediciones anteriores se hicieron sobre otra placa.
     _history.clear();

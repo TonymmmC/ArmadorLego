@@ -16,6 +16,7 @@ final class FileMenus extends StatelessWidget {
     required this.onExample,
     required this.onDone,
     this.onAddBuild,
+    this.onReplay,
     this.settings,
     this.size = 32,
   });
@@ -31,6 +32,7 @@ final class FileMenus extends StatelessWidget {
 
   /// Opcionales: sin ellos el menu no muestra la entrada.
   final VoidCallback? onAddBuild;
+  final VoidCallback? onReplay;
 
   /// Tras cada accion: devuelve el foco a la escena para el teclado.
   final VoidCallback onDone;
@@ -84,6 +86,10 @@ final class FileMenus extends StatelessWidget {
                 if (onAddBuild != null)
                   item(LucideIcons.copyPlus, 'Agregar construcción', onAddBuild!,
                       hint: 'Suma a la escena'),
+                if (onReplay != null)
+                  item(LucideIcons.play, 'Ver armado', onReplay!,
+                      enabled: controller.assembly.brickCount > 0,
+                      hint: 'Anima la construcción'),
                 item(LucideIcons.download, 'Descargar', onDownload,
                     enabled: hasBricks, hint: 'Guarda un .json'),
               ],

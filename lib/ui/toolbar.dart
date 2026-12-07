@@ -24,6 +24,7 @@ final class Toolbar extends StatelessWidget {
     required this.onDownload,
     required this.onExample,
     this.onAddBuild,
+    this.onReplay,
     required this.erasing,
     required this.onToggleErase,
     this.settings,
@@ -54,6 +55,7 @@ final class Toolbar extends StatelessWidget {
   final VoidCallback onDownload;
   final ValueChanged<ExampleModel> onExample;
   final VoidCallback? onAddBuild;
+  final VoidCallback? onReplay;
 
   @override
   Widget build(BuildContext context) => FloatingPanel(
@@ -71,6 +73,7 @@ final class Toolbar extends StatelessWidget {
                 onDownload: onDownload,
                 onExample: onExample,
                 onAddBuild: onAddBuild,
+                onReplay: onReplay,
                 settings: settings,
                 onDone: onDone,
               ),

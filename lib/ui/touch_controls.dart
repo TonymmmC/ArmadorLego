@@ -364,6 +364,7 @@ final class CompactBar extends StatefulWidget {
     required this.onDownload,
     required this.onExample,
     this.onAddBuild,
+    this.onReplay,
     this.settings,
     this.onBaseChanged,
   });
@@ -385,6 +386,7 @@ final class CompactBar extends StatefulWidget {
   final VoidCallback onDownload;
   final ValueChanged<ExampleModel> onExample;
   final VoidCallback? onAddBuild;
+  final VoidCallback? onReplay;
 
   @override
   State<CompactBar> createState() => _CompactBarState();
@@ -415,6 +417,7 @@ final class _CompactBarState extends State<CompactBar> {
             onDownload: widget.onDownload,
             onExample: widget.onExample,
             onAddBuild: widget.onAddBuild,
+            onReplay: widget.onReplay,
             settings: widget.settings,
             onDone: () {},
             size: UiScale.target(context, 48),
