@@ -1,0 +1,99 @@
+import 'package:brick_assembler/rendering/render_governor.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  RenderGovernor make({bool touch = true}) => RenderGovernor(touchFirst: touch);
+
+  test('dibuja si algo cambio y luego espera', () {
+    final g = make();
+    expect(g.shouldRender(0), isTrue);
+    g.consumeSceneDirty();
+    g.rendered(0);
+    expect(g.shouldRender(0.5), isFalse);
+    g.markView();
+    expect(g.shouldRender(0.5), isTrue);
+  });
+
+  test('un cuadro de respaldo cada pocos segundos', () {
+    final g = make();
+    g.consumeSceneDirty();
+    g.rendered(0);
+    expect(g.shouldRender(2.9), isFalse);
+    expect(g.shouldRender(3.1), isTrue);
+  });
+
+  test('las sombras solo se marcan con cambios de escena', () {
+    final g = make();
+    g.consumeSceneDirty();
+    g.rendered(0);
+    g.markView();
+    expect(g.consumeSceneDirty(), isFalse);
+    g.markScene();
+    expect(g.consumeSceneDirty(), isTrue);
+    expect(g.consumeSceneDirty(), isFalse);
+  });
+
+  test('la densidad se limita en celular y en escritorio', () {
+    expect(make(touch: true).dprFor(3), 1.5);
+    expect(make(touch: true).dprFor(1), 1.0);
+    expect(make(touch: false).dprFor(3), 2.0);
+    expect(make(touch: false).dprFor(1.25), 1.25);
+  });
+
+  test('baja la calidad tras dos ventanas lentas seguidas', () {
+    final g = make();
+    RenderQuality? seen;
+    g.onQuality = (q) => seen = q;
+    var t = 0.0;
+    // 15 fps sostenidos: 66 ms entre cuadros.
+    for (var i = 0; i < 20; i++) {
+      t += 0.066;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.high);
+    for (var i = 0; i < 25; i++) {
+      t += 0.066;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.low);
+    expect(seen, RenderQuality.low);
+    expect(g.dprFor(3), 1.0);
+    expect(g.shadowMapSize, 0);
+    expect(g.simpleMaterials, isTrue);
+    expect(g.fps, closeTo(15, 1));
+  });
+
+  test('un tiron aislado no baja la calidad', () {
+    final g = make();
+    var t = 0.0;
+    for (var i = 0; i < 20; i++) {
+      t += i == 5 ? 0.2 : 0.016;
+      g.rendered(t);
+    }
+    for (var i = 0; i < 60; i++) {
+      t += 0.016;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.high);
+  });
+
+  test('las pausas sin cambios no cuentan como lentitud', () {
+    final g = make();
+    var t = 0.0;
+    for (var i = 0; i < 100; i++) {
+      t += 1.0;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.high);
+  });
+
+  test('una calidad forzada no cambia', () {
+    final g = RenderGovernor(touchFirst: true, forced: RenderQuality.low);
+    var t = 0.0;
+    for (var i = 0; i < 80; i++) {
+      t += 0.1;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.low);
+  });
+}
