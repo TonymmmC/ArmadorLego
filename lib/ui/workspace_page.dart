@@ -504,7 +504,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
         if (_showStats)
           Positioned(
             left: 8,
-            top: 8,
+            top: 64, // bajo los botones Omitir y modo
             child: IgnorePointer(
               child: ValueListenableBuilder<String?>(
                 valueListenable: _stats,

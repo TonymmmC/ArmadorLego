@@ -8,7 +8,7 @@ void main() {
     expect(UiScale.targetFor(1, 48), 48);
   });
 
-  test('un area chica sube hasta 40 px reales al achicar', () {
+  test('un area chica sube hasta 44 px reales al achicar', () {
     for (final size in UiSize.values) {
       final base = UiScale.targetFor(size.factor, 30);
       expect(base * size.factor, greaterThanOrEqualTo(minTouchTarget - 1e-9));
@@ -16,8 +16,8 @@ void main() {
   });
 
   test('un area grande se conserva y se achica con el factor', () {
-    expect(UiScale.targetFor(0.72, 56), 56);
-    expect(56 * 0.72, greaterThanOrEqualTo(minTouchTarget));
+    expect(UiScale.targetFor(0.72, 72), 72);
+    expect(72 * 0.72, greaterThanOrEqualTo(minTouchTarget));
   });
 
   testWidgets('la capa achica lo que dibuja y traduce los toques',

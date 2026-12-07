@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 /// Tamano minimo, en pixeles logicos reales, de cualquier area tactil.
-const double minTouchTarget = 40;
+const double minTouchTarget = 44;
 
 /// Factor de escala global de la interfaz. Lo leen los widgets que fijan un
 /// tamano de area tactil, para no bajar de [minTouchTarget] al achicar.
