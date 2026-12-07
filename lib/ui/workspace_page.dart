@@ -154,6 +154,17 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     _load(text, failure: 'No se pudo cargar');
   }
 
+  /// Cambia la placa base y deja la camara a la medida.
+  void _setBaseSize(int studs) {
+    _input.stopStamping();
+    _controller.setBaseSize(studs);
+    _rig.frame(vm.Vector3.zero(), studs * 1.4 + 6);
+  }
+
+  Future<void> _importLdraw() async {
+    // Se completa en la fase de importacion LDraw.
+  }
+
   void _newBuild() {
     _input.stopStamping();
     _controller.clearAll();
@@ -244,6 +255,8 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           onImport: _importFile,
           onExport: _exportFile,
           onExample: _loadExample,
+          onImportLdraw: _importLdraw,
+          onBaseSize: _setBaseSize,
         ),
       ),
       if (_showParts)
@@ -345,6 +358,8 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onImport: _importFile,
             onExport: _exportFile,
             onExample: _loadExample,
+            onImportLdraw: _importLdraw,
+            onBaseSize: _setBaseSize,
             onToggleHelp: () => setState(() => _showHelp = !_showHelp),
           ),
         ),

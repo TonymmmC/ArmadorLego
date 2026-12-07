@@ -20,6 +20,8 @@ final class Toolbar extends StatelessWidget {
     required this.onImport,
     required this.onExport,
     required this.onExample,
+    this.onImportLdraw,
+    this.onBaseSize,
   });
 
   final AssemblyController controller;
@@ -35,6 +37,8 @@ final class Toolbar extends StatelessWidget {
   final VoidCallback onImport;
   final VoidCallback onExport;
   final ValueChanged<ExampleModel> onExample;
+  final VoidCallback? onImportLdraw;
+  final ValueChanged<int>? onBaseSize;
 
   @override
   Widget build(BuildContext context) => FloatingPanel(
@@ -50,6 +54,8 @@ final class Toolbar extends StatelessWidget {
                 onImport: onImport,
                 onExport: onExport,
                 onExample: onExample,
+                onImportLdraw: onImportLdraw,
+                onBaseSize: onBaseSize,
                 onDone: onDone,
               ),
               _action(LucideIcons.undo2, 'Deshacer  Ctrl+Z',

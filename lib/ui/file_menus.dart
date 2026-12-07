@@ -3,6 +3,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../application/assembly_controller.dart';
 import '../application/example_models.dart';
+import '../domain/assembly.dart';
 
 /// Menus Archivo y Ejemplos, comunes a la barra de escritorio y a la compacta.
 final class FileMenus extends StatelessWidget {
@@ -14,6 +15,8 @@ final class FileMenus extends StatelessWidget {
     required this.onExport,
     required this.onExample,
     required this.onDone,
+    this.onImportLdraw,
+    this.onBaseSize,
     this.size = 32,
   });
 
@@ -22,6 +25,10 @@ final class FileMenus extends StatelessWidget {
   final VoidCallback onImport;
   final VoidCallback onExport;
   final ValueChanged<ExampleModel> onExample;
+
+  /// Opcionales: sin ellos el menu no muestra la entrada.
+  final VoidCallback? onImportLdraw;
+  final ValueChanged<int>? onBaseSize;
 
   /// Tras cada accion: devuelve el foco a la escena para el teclado.
   final VoidCallback onDone;
@@ -36,11 +43,12 @@ final class FileMenus extends StatelessWidget {
           final hasBricks = controller.assembly.brickCount > 0;
           final itemHeight = size > 32 ? 44.0 : null;
           Widget item(IconData icon, String label, VoidCallback onPressed,
-                  {bool enabled = true}) =>
+                  {bool enabled = true, bool checked = false}) =>
               ShadContextMenuItem(
                 enabled: enabled,
                 height: itemHeight,
                 leading: Icon(icon, size: 16),
+                trailing: checked ? const Icon(LucideIcons.check, size: 14) : null,
                 onPressed: () {
                   onPressed();
                   onDone();
@@ -57,6 +65,13 @@ final class FileMenus extends StatelessWidget {
                 item(LucideIcons.upload, 'Importar', onImport),
                 item(LucideIcons.download, 'Exportar', onExport,
                     enabled: hasBricks),
+                if (onImportLdraw != null)
+                  item(LucideIcons.fileInput, 'Importar LDraw', onImportLdraw!),
+                if (onBaseSize != null)
+                  for (final studs in BasePlates.sizes)
+                    item(LucideIcons.grid3x3, 'Base $studs×$studs',
+                        () => onBaseSize!(studs),
+                        checked: controller.baseSize == studs),
               ],
             ),
             MenuButton(
@@ -65,16 +80,20 @@ final class FileMenus extends StatelessWidget {
               size: size,
               items: [
                 for (final model in ExampleModel.all)
-                  item(
-                      model.id == 'avion' ? LucideIcons.plane : LucideIcons.house,
-                      model.name,
-                      () => onExample(model)),
+                  item(_exampleIcon(model), model.name, () => onExample(model)),
               ],
             ),
           ]);
         },
       );
 }
+
+IconData _exampleIcon(ExampleModel model) => switch (model.id) {
+      'avion' => LucideIcons.plane,
+      'ciudad' => LucideIcons.building2,
+      'auto' => LucideIcons.car,
+      _ => LucideIcons.house,
+    };
 
 /// Boton de icono con tooltip que abre una lista de acciones debajo.
 final class MenuButton extends StatefulWidget {

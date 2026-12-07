@@ -146,6 +146,8 @@ final class CompactBar extends StatefulWidget {
     required this.onImport,
     required this.onExport,
     required this.onExample,
+    this.onImportLdraw,
+    this.onBaseSize,
   });
 
   final AssemblyController controller;
@@ -158,6 +160,8 @@ final class CompactBar extends StatefulWidget {
   final VoidCallback onImport;
   final VoidCallback onExport;
   final ValueChanged<ExampleModel> onExample;
+  final VoidCallback? onImportLdraw;
+  final ValueChanged<int>? onBaseSize;
 
   @override
   State<CompactBar> createState() => _CompactBarState();
@@ -187,6 +191,8 @@ final class _CompactBarState extends State<CompactBar> {
             onImport: widget.onImport,
             onExport: widget.onExport,
             onExample: widget.onExample,
+            onImportLdraw: widget.onImportLdraw,
+            onBaseSize: widget.onBaseSize,
             onDone: () {},
             size: 48,
           ),
