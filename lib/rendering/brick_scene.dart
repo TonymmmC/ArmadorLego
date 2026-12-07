@@ -6,6 +6,7 @@ import 'package:vector_math/vector_math_64.dart' as vm;
 import '../application/assembly_controller.dart';
 import '../domain/brick_catalog.dart';
 import '../domain/fixed_piece.dart';
+import '../domain/catalog_extra.dart';
 import '../domain/ldraw_origins.dart';
 import '../domain/grid.dart';
 import '../domain/placed_brick.dart';
@@ -54,18 +55,21 @@ final class BrickScene {
     _three.camera = three.PerspectiveCamera(
         42, _three.width / _three.height, 0.1, 400);
     _addLights();
-    await _parts.load(
-      [
-        for (final type in BrickCatalog.all) type.id,
-        baseplatePart,
-        baseplateTilePart,
-      ],
-      keepOrigin: {
-        for (final type in BrickCatalog.all)
-          if (type.meshAtOrigin) type.id,
-      },
-    );
+    await _parts.load([baseplatePart, baseplateTilePart]);
     sync();
+  }
+
+  /// Carga bajo demanda las mallas que la escena pide y aun no tiene.
+  /// Al terminar vuelve a sincronizar para dibujarlas.
+  void _requestParts(Iterable<BrickType> types) {
+    final missing = {for (final t in types) if (!_parts.has(t.id)) t};
+    if (missing.isEmpty) return;
+    _parts
+        .load([for (final t in missing) t.id], keepOrigin: {
+          for (final t in missing)
+            if (t.meshAtOrigin) t.id,
+        })
+        .then((_) => sync(), onError: (_) {});
   }
 
   /// Refleja el estado del controlador: crea, quita y reubica mallas.
@@ -74,8 +78,11 @@ final class BrickScene {
     _syncFixed();
     final alive = <BrickId>{};
     final highlighted = _highlightedIds();
-    for (final brick in _controller.sceneBricks) {
+    final bricks = _controller.sceneBricks;
+    _requestParts([for (final brick in bricks) brick.type]);
+    for (final brick in bricks) {
       alive.add(brick.id);
+      if (!_parts.has(brick.type.id)) continue;
       _visualFor(brick).retarget(brick, _lookOf(brick, highlighted), _materials);
     }
     _visuals.keys.where((id) => !alive.contains(id)).toList().forEach(_drop);
@@ -150,6 +157,12 @@ final class BrickScene {
   void _syncFixed() {
     final assembly = _controller.assembly;
     if (assembly.fixedVersion == _fixedVersion) return;
+    final needed = [
+      for (final piece in assembly.fixed)
+        if (piece.type != null) piece.type!,
+    ];
+    _requestParts(needed);
+    if (needed.any((t) => !_parts.has(t.id))) return;
     _fixedVersion = assembly.fixedVersion;
     for (final mesh in _fixedMeshes) {
       mesh.removeFromParent();
@@ -170,7 +183,7 @@ final class BrickScene {
     // Origen de la malla en coordenadas LDraw de la pieza.
     final double ox, oy, oz;
     if (type != null) {
-      final o = ldrawOrigins[type.id];
+      final o = ldrawOrigins[type.id] ?? ldrawOriginsExtra[type.id];
       final bottom = o?.$3 ?? type.heightPlates * 8.0;
       ox = type.meshAtOrigin ? 0 : (o?.$1 ?? 0);
       oz = type.meshAtOrigin ? 0 : (o?.$2 ?? 0);

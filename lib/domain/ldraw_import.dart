@@ -5,6 +5,7 @@ import 'brick_catalog.dart';
 import 'fixed_piece.dart';
 import 'grid.dart';
 import 'ldraw_colors.dart';
+import 'catalog_extra.dart';
 import 'ldraw_origins.dart';
 import 'ldraw_part_sizes.dart';
 import 'placed_brick.dart';
@@ -322,7 +323,7 @@ final class _Resolved {
   (double, double, double) get _origin {
     final t = type;
     if (t == null) return (0, 0, 0);
-    final o = ldrawOrigins[t.id];
+    final o = ldrawOrigins[t.id] ?? ldrawOriginsExtra[t.id];
     if (o == null) return (0, 0, t.heightPlates * 8.0);
     return t.meshAtOrigin ? (0, 0, o.$3) : o;
   }

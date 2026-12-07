@@ -1,4 +1,5 @@
-﻿import 'connectors.dart';
+﻿import 'catalog_extra.dart';
+import 'connectors.dart';
 import 'road_studs.dart';
 
 /// Celda local de la huella sin rotar: `i` a lo largo de x, `j` a lo largo de z.
@@ -9,7 +10,11 @@ enum BrickCategory {
   plates('Plates'),
   tiles('Tiles'),
   slopes('Pendientes'),
+  curves('Curvas'),
   round('Redondas'),
+  windows('Ventanas y puertas'),
+  walls('Paredes y arcos'),
+  garden('Cercas y señales'),
   special('Especiales'),
   nature('Naturaleza'),
   city('Ciudad'),
@@ -186,10 +191,10 @@ abstract final class BrickCatalog {
     BrickType(id: '3700', name: 'Technic 1x2 con agujero', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.special),
     BrickType(id: '3701', name: 'Technic 1x4 con agujeros', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.special),
     BrickType(id: '3894', name: 'Technic 1x6 con agujeros', width: 6, depth: 1, heightPlates: 3, category: BrickCategory.special),
-    BrickType(id: '60592', name: 'Ventana 1x2x2', width: 2, depth: 1, heightPlates: 6, category: BrickCategory.special, shape: BrickShape.window),
-    BrickType(id: '60593', name: 'Ventana 1x2x3', width: 2, depth: 1, heightPlates: 9, category: BrickCategory.special, shape: BrickShape.window),
-    BrickType(id: '60594', name: 'Ventana 1x4x3', width: 4, depth: 1, heightPlates: 9, category: BrickCategory.special, shape: BrickShape.window),
-    BrickType(id: '60596', name: 'Marco de puerta 1x4x6', width: 4, depth: 1, heightPlates: 18, category: BrickCategory.special, shape: BrickShape.window),
+    BrickType(id: '60592', name: 'Ventana 1x2x2', width: 2, depth: 1, heightPlates: 6, category: BrickCategory.windows, shape: BrickShape.window),
+    BrickType(id: '60593', name: 'Ventana 1x2x3', width: 2, depth: 1, heightPlates: 9, category: BrickCategory.windows, shape: BrickShape.window),
+    BrickType(id: '60594', name: 'Ventana 1x4x3', width: 4, depth: 1, heightPlates: 9, category: BrickCategory.windows, shape: BrickShape.window),
+    BrickType(id: '60596', name: 'Marco de puerta 1x4x6', width: 4, depth: 1, heightPlates: 18, category: BrickCategory.windows, shape: BrickShape.window),
     // Naturaleza. La base es el punto de enganche (1x1, o 2x2 con tubo en los
     // arboles); hojas, alas y copas sobresalen. Studs leidos de las primitivas
     // stud*.dat del .dat, relativos a esa base.
@@ -238,6 +243,7 @@ abstract final class BrickCatalog {
     BrickType(id: '4070', name: 'Ladrillo 1x1 con faro', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
     BrickType(id: '30414', name: 'Ladrillo 1x4 con studs laterales', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south), SideStud((2, 0), 1, Facing.south), SideStud((3, 0), 1, Facing.south)]),
     BrickType(id: '11211', name: 'Ladrillo 1x2 con dos studs laterales', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south)]),
+    ...extraParts,
   ];
 
   static BrickType byId(String id) => all.firstWhere((type) => type.id == id);

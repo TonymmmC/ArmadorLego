@@ -11,20 +11,31 @@ import '../domain/brick_catalog.dart';
 final class PartLibrary {
   final Map<String, three.BufferGeometry> _geometries = {};
 
+  final Map<String, Future<void>> _pending = {};
+
   three.BufferGeometry geometryOf(BrickType type) => _geometries[type.id]!;
 
-  /// Carga en paralelo: con 80 piezas, una por una tarda varios segundos.
+  bool has(String id) => _geometries.containsKey(id);
+
+  /// Carga solo las piezas que faltan. Las cargas en curso se comparten: pedir
+  /// dos veces la misma pieza no descarga dos veces el GLB.
   ///
   /// `keepOrigin` lista las piezas cuya malla se ancla en el origen LDraw
   /// (plantas y animales) en vez de centrar su caja.
-  Future<void> load(Iterable<String> partIds, {Set<String> keepOrigin = const {}}) async {
-    final ids = partIds.toList();
-    final geometries = await Future.wait([
-      for (final id in ids)
-        _loadGeometry('assets/parts/$id.glb', center: !keepOrigin.contains(id)),
+  Future<void> load(Iterable<String> partIds, {Set<String> keepOrigin = const {}}) {
+    return Future.wait([
+      for (final id in partIds.toSet())
+        if (!_geometries.containsKey(id))
+          _pending[id] ??= _loadOne(id, center: !keepOrigin.contains(id)),
     ]);
-    for (var k = 0; k < ids.length; k++) {
-      _geometries[ids[k]] = geometries[k];
+  }
+
+  Future<void> _loadOne(String id, {required bool center}) async {
+    try {
+      _geometries[id] =
+          await _loadGeometry('assets/parts/$id.glb', center: center);
+    } finally {
+      _pending.remove(id);
     }
   }
 

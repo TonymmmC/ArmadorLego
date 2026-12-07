@@ -1,0 +1,232 @@
+# id	nombre	categoria	forma
+2356	Ladrillo 4x6	bricks	box
+4201	Ladrillo 8x8	bricks	box
+14716	Ladrillo 1x1x3	bricks	box
+30145	Ladrillo 2x2x3	bricks	box
+30144	Ladrillo 2x4x3	bricks	box
+49311	Ladrillo 1x4x3	bricks	box
+6213	Ladrillo 2x6x3	bricks	box
+3754	Ladrillo 1x6x5	bricks	box
+39266	Ladrillo 1x5x2	bricks	box
+2357	Ladrillo esquina 2x2	bricks	box
+4216	Ladrillo 1x2 con ranura	bricks	box
+2653	Ladrillo 1x4 con ranura	bricks	box
+3245b	Ladrillo 1x2x2 con ranura	bricks	box
+3068b	Tile 2x2 con ranura	tiles	tile
+78329	Plate 1x5	plates	box
+11212	Plate 3x3	plates	box
+3029	Plate 4x12	plates	box
+3028	Plate 6x12	plates	box
+3027	Plate 6x16	plates	box
+2445	Plate 2x12	plates	box
+91988	Plate 4x16	plates	box
+92438	Plate 8x16	plates	box
+4282	Plate 2x16	plates	box
+1751	Tile 4x4	tiles	tile
+6320	Tile 6x8	tiles	tile
+6934	Tile 3x6	tiles	tile
+69729	Tile 2x6	tiles	tile
+8165	Tile 4x8	tiles	tile
+67095	Tile redondo 3x3	tiles	tile
+7212	Tile redondo 6x6	tiles	tile
+14769	Tile redondo 2x2	tiles	tile
+1748	Tile semicircular 1x2	tiles	tile
+14719	Tile esquina 2x2	tiles	tile
+30182	Pendiente 45 4x4	slopes	slope
+23949	Pendiente 45 2x6	slopes	slope
+4445	Pendiente 45 2x8	slopes	slope
+3041	Pendiente 45 4x2 doble	slopes	slope
+3042	Pendiente 45 3x2 doble	slopes	slope
+3043	Pendiente 45 2x2 doble	slopes	slope
+3044b	Pendiente 45 2x1 doble	slopes	slope
+3048b	Pendiente 45 1x2 triple	slopes	slope
+3049b	Pendiente 45 1x2 doble invertida	slopes	slope
+3045	Pendiente 45 2x2 doble convexa	slopes	slope
+3046	Pendiente 45 2x2 doble cóncava	slopes	slope
+3299	Pendiente 33 2x4 doble	slopes	slope
+3300	Pendiente 33 2x2 doble	slopes	slope
+3297	Pendiente 33 3x4	slopes	slope
+4161	Pendiente 33 3x3	slopes	slope
+3939	Pendiente 33 3x6	slopes	slope
+3675	Pendiente 33 3x3 doble convexa	slopes	slope
+3676	Pendiente 45 2x2 invertida convexa	slopes	slope
+3678b	Pendiente 65 2x2x2	slopes	slope
+3684c	Pendiente 75 2x2x3	slopes	slope
+3685	Pendiente 75 2x2x3 doble convexa	slopes	slope
+3688	Pendiente 75 2x2x2 convexa cuádruple	slopes	slope
+4460b	Pendiente 75 2x1x3	slopes	slope
+3747b	Pendiente 33 3x2 invertida	slopes	slope
+2449	Pendiente 75 2x1x3 invertida	slopes	slope
+35464	Pendiente 45 1x1 doble	slopes	slope
+4515	Pendiente 10 6x8	slopes	slope
+4569	Pendiente 10 6x1	slopes	slope
+30363	Pendiente 18 4x2	slopes	slope
+43708	Pendiente 18 4x4 esquina	slopes	slope
+4871	Pendiente 45 4x2 doble invertida	slopes	slope
+4509	Pendiente 33 6x6 doble	slopes	slope
+30183	Pendiente 45 6x4 doble invertida	slopes	slope
+32083	Pendiente 45 6x4 doble	slopes	slope
+30373	Pendiente 65 6x6x2 invertida	slopes	slope
+2875	Pendiente 45 2x6 baja	slopes	slope
+4228	Pendiente 33 5x6x2 invertida	slopes	slope
+49618	Pendiente 33 8x1x3	slopes	slope
+30249	Pendiente 55 1x6x5	slopes	slope
+2937	Pendiente 55 1x6x5 con soportes	slopes	slope
+4861	Pendiente 45 3x4 doble	slopes	slope
+13548	Pendiente 45 2x2 convexa con esquina	slopes	slope
+3573	Curva 4x1x1.67	curves	slope
+11477	Curva 2x1	curves	slope
+24201	Curva 2x1 invertida	curves	slope
+24309	Curva 3x2	curves	slope
+50950	Curva 3x1	curves	slope
+42022	Curva 6x1	curves	slope
+42023	Curva 6x1 invertida	curves	slope
+13547	Curva 4x1 invertida	curves	slope
+44126	Curva 6x2	curves	slope
+41766	Curva 8x2x2	curves	slope
+42918	Curva 8x2	curves	slope
+11290	Curva 8x2x2 doble	curves	slope
+11301	Curva 8x2x2 doble invertida	curves	slope
+30602	Curva superior 2x2x1	curves	slope
+44675	Curva superior 2x2x1 con hoyuelos	curves	slope
+15068	Curva 2x2x0.67	curves	slope
+32803	Curva 2x2 invertida	curves	slope
+5093	Curva 2x2x0.67 con muesca derecha	curves	slope
+5095	Curva 2x2x0.67 con muesca izquierda	curves	slope
+33243	Ladrillo 1x3x2 con tope curvo	curves	box
+6091	Ladrillo 2x1x1.33 con tope curvo	curves	box
+1762	Pendiente 31 2x2 doble curva	curves	slope
+41855	Pendiente redondeada 2x2x0.67	curves	slope
+6143	Ladrillo redondo 2x2 reforzado	round	round
+4740	Plato 2x2 invertido	round	round
+43898	Plato 3x3 invertido	round	round
+3960	Plato 4x4 invertido	round	round
+3943b	Cono 4x4x2	round	round
+272	Cono 4x4x3	round	round
+33492	Cono 1.5x1.5 truncado	round	round
+3063b	Ladrillo esquina redonda 2x2	round	round
+2577	Ladrillo esquina redonda 4x4	round	round
+48092	Ladrillo esquina redonda 4x4 alto	round	round
+30367b	Cilindro 2x2 con domo	round	round
+30151b	Cilindro 2x2x1.67 con domo	round	round
+6141	Plate redondo 1x1 liso	round	round
+18674	Plate redondo 2x2 con stud central	round	round
+60474	Plate redondo 4x4 con agujero	round	round
+11833	Plate redondo 4x4 con hueco 2x2	round	round
+6177	Plate redondo 8x8	round	round
+1745	Plate semicircular 1x2	round	round
+3062a	Ladrillo redondo 1x1 stud sólido	round	round
+4588	Ladrillo redondo 1x1 con aletas	round	round
+7904	Plate cuarto de círculo 2x2	round	round
+47974	Ladrillo semicírculo 4x8	round	round
+716b	Ladrillo semicírculo 2x4	round	round
+1871	Ladrillo cuarto de domo 1x1	round	round
+43888	Columna 1x1x6	round	round
+85861	Plate redondo 1x1 con stud abierto	round	round
+6222	Ladrillo redondo 4x4 con agujeros	round	round
+87081	Ladrillo redondo 4x4	round	round
+4591	Ladrillo redondo 2x2x2 con aletas	round	round
+3262	Cilindro 2x2 con domo y stud	round	round
+60593	Ventana 1x2x3 sin alféizar	windows	window
+2493b	Ventana 1x4x5	windows	window
+27c	Ventana clásica 1x2x1	windows	window
+29c	Ventana clásica 1x1x2	windows	window
+3087c	Ventana clásica 1x1x1	windows	window
+281	Ventana 1.25x4x3 con arco	windows	window
+30044	Ventana 1x2x2.67 con arco	windows	window
+30046	Ventana 1x2x2.67 con rejilla y arco	windows	window
+2377	Ventana plana 1x2x2	windows	window
+2529	Ventana 1x2x3 con rejilla	windows	window
+3582	Ventana 1x2x2 con postigo	windows	window
+3579	Marco de puerta 1x3x4	windows	window
+30179	Marco de puerta 1x4x6 tipo 1	windows	window
+3188	Puerta 1x3x2 derecha	windows	window
+3189	Puerta 1x3x2 izquierda	windows	window
+3190	Puerta 1x3x3 derecha	windows	window
+3191	Puerta 1x3x3 izquierda	windows	window
+3192a	Puerta 1x3x4 derecha	windows	window
+3193a	Puerta 1x3x4 izquierda	windows	window
+3194	Puerta 1x5x4 derecha	windows	window
+3195	Puerta 1x5x4 izquierda	windows	window
+2657	Puerta 1x3x5	windows	window
+2554	Puerta 1x3x6 con arco	windows	window
+2400	Puerta 1x5x10 con arco	windows	window
+30223	Puerta 1x5x7.5	windows	window
+30073	Puerta 1x6x8 izquierda con ventana	windows	window
+30074	Puerta 1x6x8 derecha con ventana	windows	window
+2596	Puerta 1x9x11	windows	window
+24054	Puerta 1x4x7.67 con arco	windows	window
+33216	Puerta 1x4x11.33 con arco	windows	window
+33227	Marco de puerta 1x8x12	windows	window
+28327	Marco de puerta esquina 4x4x6	windows	window
+3417	Marco de puerta 3x6x6	windows	window
+60599	Marco de puerta 2x4x6	windows	window
+30185	Ventana saliente 3x8x6	windows	window
+30288	Panel 3x6x6 con ventana	windows	window
+15627	Panel 1x6x6 con ventana 4x2	windows	window
+30246	Panel de pared 3x4x6	windows	window
+3186	Portón 1x4x2	windows	window
+3187	Base de portón 1x4x2	windows	window
+3358	Portón 1x3x2	windows	window
+3359	Base de portón 1x3x2	windows	window
+2339	Arco 1x5x4	walls	box
+14395	Arco 1x5x4 delgado	walls	box
+3455	Arco 1x6	walls	box
+3572	Arco 1x5x2	walls	box
+3308a	Arco 1x8x2	walls	box
+3307	Arco 1x6x2 grueso	walls	box
+15254	Arco 1x6x2 delgado	walls	box
+12939	Arco 1x6x2 muy delgado	walls	box
+16577	Arco 1x8x2 elevado	walls	box
+30099	Arco 1x5x4 invertido	walls	box
+18653	Arco 1x3x2 invertido	walls	box
+13965	Arco 1x3x3 ojival	walls	box
+30528	Arco 1x8x6	walls	box
+14707	Arco 1x12x3 elevado	walls	box
+2145	Arco 2x6x5 ornamentado	walls	box
+30272	Arco 2x12x6	walls	box
+3535	Panel cuarto de círculo 3x3x2	walls	box
+30079	Panel 3x3x3	walls	box
+14718	Panel 1x4x2	walls	box
+2362b	Panel 1x2x3	walls	box
+4864b	Panel 1x2x2	walls	box
+60581	Panel 1x4x3	walls	box
+23950	Panel 1x3x1 redondeado	walls	box
+15207	Panel 1x4x1 redondeado	walls	box
+30413	Panel 1x4x1 redondeado grueso	walls	box
+4865a	Panel 1x2x1 con esquinas	walls	box
+6231	Panel esquina 1x1x1 redondeada	walls	box
+3130	Panel 2x2x1 con laterales	walls	box
+3131	Panel 2x2x1 con postes	walls	box
+23969	Panel 1x2x1 doble esquina	walls	box
+2466	Panel 3x2x6	walls	box
+2448	Panel 3x2x5.67	walls	box
+2345	Pared esquina 3x3x6	walls	box
+2468	Panel esquina convexa 3x3x6	walls	box
+2467	Panel esquina cóncava 4x4x6	walls	box
+23405	Panel ondulado 1x6x5	walls	box
+34732	Panel 1x4x6 ondulado	walls	box
+22387	Panel 2x6x6 con ranura	walls	box
+30140	Panel tronco 2x6x6	walls	box
+30156	Panel inclinado 4x6x6	walls	box
+30650	Panel 2x8x8 biselado	walls	box
+2571	Panel 3x4x6 con tope curvo	walls	box
+2572	Panel 6x6x9 con tope curvo	walls	box
+35565	Panel 2x6x6 con arco ojival	walls	box
+33213	Panel 6x8x12 con ventana en arco	walls	box
+30055	Cerca 1x4x2 con barrotes	garden	box
+15332	Cerca 1x4x2 con barrotes y studs	garden	box
+19121	Cerca ornamentada 1x4x2	garden	box
+32932	Cerca ornamentada con rejilla	garden	box
+33303	Cerca de estacas 1x4x2	garden	box
+30077	Cerca 1x6x2	garden	box
+30110	Cerca 2x12x6	garden	box
+30056	Cerca cuarto de círculo 4x4x2	garden	box
+21229	Cerca cuarto de círculo 4x4x2 con studs	garden	box
+11062	Poste de farol 2x2x7	garden	round
+2039	Poste de farol 2x2x7 con base	garden	round
+2038	Poste de señal 1	garden	box
+13459	Poste de señal 2	garden	box
+15210	Señal de tránsito 2x2	garden	box
+2335	Bandera 2x2	garden	box
+2525	Bandera 6x4	garden	box
