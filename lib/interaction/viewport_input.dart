@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,6 +76,10 @@ final class ViewportInput {
   List<int> _pinchIds = const [];
   PinchTracker? _pinch;
   PinchFilter _pinchFilter = PinchFilter();
+
+  /// Pieza en el aire cuando entro el segundo dedo: sigue en la mano.
+  bool _pinchCarried = false;
+  double _twist = 0;
   bool _touch = false;
   double _lift = 0;
   BrickType? _pendingType;
@@ -253,13 +259,20 @@ final class ViewportInput {
     }
   }
 
-  /// Segundo dedo: cancela limpio lo que hacia el primero (pieza en el aire,
-  /// toque pendiente, orbita) y pasa a pellizco y desplazamiento. Un tercer
-  /// dedo se ignora. Si se suelta un dedo y vuelve a apoyarse, el pellizco
+  /// Segundo dedo: cancela limpio lo que hacia el primero (toque pendiente,
+  /// orbita) y pasa a pellizco, desplazamiento y giro. Una pieza en el aire
+  /// no se cancela: se queda donde esta, el giro de los dedos la rota de a
+  /// 90 grados y se coloca al soltar los dos. Un tercer dedo se ignora. Si se suelta un dedo y vuelve a apoyarse, el pellizco
   /// retoma sin saltos.
   void _secondFinger() {
     if (_touches.length != 2) return;
-    if (_mode != _Mode.pinching) _cancelOneFingerAction();
+    if (_mode == _Mode.draggingBrick) {
+      _pinchCarried = true;
+      _dragPending = false;
+    } else if (_mode != _Mode.pinching) {
+      _cancelOneFingerAction();
+    }
+    _twist = 0;
     _pinchIds = _touches.keys.toList();
     final a = _touches[_pinchIds[0]]!, b = _touches[_pinchIds[1]]!;
     _pinch = PinchTracker(a, b);
@@ -298,6 +311,38 @@ final class ViewportInput {
     if (out.pan != Offset.zero) {
       rig.pan(out.pan.dx, out.pan.dy, viewport.height);
     }
+    if (out.rotation != 0) {
+      if (_controller.drag != null) {
+        _twistPiece(out.rotation);
+      } else {
+        rig.twist(out.rotation);
+      }
+    }
+  }
+
+  /// El giro de los dedos rota la pieza en el aire de a 90 grados: acumula
+  /// hasta 45 grados y da un paso; la pieza encaja sola al soltar.
+  void _twistPiece(double radians) {
+    _twist += radians;
+    const step = math.pi / 4;
+    while (_twist >= step) {
+      _rotate(turns: 1);
+      _twist -= math.pi / 2;
+    }
+    while (_twist <= -step) {
+      _rotate(turns: 3);
+      _twist += math.pi / 2;
+    }
+  }
+
+  /// Los dos dedos se soltaron: una pieza que seguia en la mano se coloca.
+  void _endPinch() {
+    if (_pinchCarried) {
+      final anchorId = _controller.drag?.group.anchorId;
+      _controller.endDrag();
+      if (anchorId != null) _selectIfPlaced(anchorId);
+    }
+    _reset();
   }
 
   /// Aplica lo pendiente del cuadro: un solo calculo de punteria por cuadro
@@ -366,7 +411,7 @@ final class ViewportInput {
   void onPointerUp(PointerUpEvent event) {
     _touches.remove(event.pointer);
     if (_mode == _Mode.pinching) {
-      if (_touches.isEmpty) _reset();
+      if (_touches.isEmpty) _endPinch();
       return;
     }
     if (event.pointer != _pointer) return;
@@ -404,7 +449,10 @@ final class ViewportInput {
   void onPointerCancel(PointerCancelEvent event) {
     _touches.remove(event.pointer);
     if (_mode == _Mode.pinching) {
-      if (_touches.isEmpty) _reset();
+      if (_touches.isEmpty) {
+        if (_pinchCarried && !adding.value) _controller.cancelDrag();
+        _reset();
+      }
       return;
     }
     if (event.pointer != _pointer) return;
@@ -852,6 +900,7 @@ final class ViewportInput {
     _pinchIds = const [];
     _pinchAnchor = null;
     _pinchPending = false;
+    _pinchCarried = false;
     _dragPending = false;
     _lift = 0;
     carrying.value = false;

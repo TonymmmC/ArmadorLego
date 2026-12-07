@@ -53,14 +53,20 @@ abstract final class TouchGestures {
 
 enum PanelDragIntent { pending, spawn, scroll }
 
-/// Paso de un gesto de dos dedos: cambio de distancia y de punto medio.
+/// Paso de un gesto de dos dedos: cambio de distancia, de punto medio y de
+/// angulo de la recta que une los dedos.
 final class PinchStep {
   const PinchStep({
     required this.previousDistance,
     required this.distance,
     required this.midpoint,
     required this.midpointDelta,
+    this.angleDelta = 0,
   });
+
+  /// Giro de la recta entre los dedos en radianes. Positivo = sentido de las
+  /// agujas del reloj en pantalla.
+  final double angleDelta;
 
   final double previousDistance;
   final double distance;
@@ -75,16 +81,26 @@ final class PinchStep {
 final class PinchTracker {
   PinchTracker(Offset a, Offset b)
       : _distance = (a - b).distance,
-        _midpoint = (a + b) / 2;
+        _midpoint = (a + b) / 2,
+        _angle = _angleOf(a, b);
 
   double _distance;
   Offset _midpoint;
+  double _angle;
+
+  static double _angleOf(Offset a, Offset b) =>
+      math.atan2(b.dy - a.dy, b.dx - a.dx);
 
   /// Actualiza con las posiciones actuales. Devuelve null si los dedos
   /// quedaron superpuestos (distancia nula): no hay escala medible.
   PinchStep? update(Offset a, Offset b) {
     final distance = (a - b).distance;
     final midpoint = (a + b) / 2;
+    final angle = _angleOf(a, b);
+    var turn = angle - _angle;
+    // Cruzar el limite de -pi a pi no es un giro grande.
+    if (turn > math.pi) turn -= 2 * math.pi;
+    if (turn < -math.pi) turn += 2 * math.pi;
     final step = distance < 1e-3 || _distance < 1e-3
         ? null
         : PinchStep(
@@ -92,18 +108,23 @@ final class PinchTracker {
             distance: distance,
             midpoint: midpoint,
             midpointDelta: midpoint - _midpoint,
+            angleDelta: turn,
           );
     _distance = distance;
     _midpoint = midpoint;
+    _angle = angle;
     return step;
   }
 }
 
 /// Resultado filtrado de un paso de dos dedos.
 final class PinchOutput {
-  const PinchOutput(this.scroll, this.pan);
+  const PinchOutput(this.scroll, this.pan, [this.rotation = 0]);
 
   static const none = PinchOutput(0, Offset.zero);
+
+  /// Giro en radianes, positivo en el sentido de las agujas del reloj.
+  final double rotation;
 
   /// Equivalente de rueda para `CameraRig.zoomAt`.
   final double scroll;
@@ -112,18 +133,23 @@ final class PinchOutput {
   final Offset pan;
 }
 
-/// Suaviza y separa el pellizco del desplazamiento de dos dedos.
+/// Suaviza y separa los tres gestos de dos dedos: pellizco (zoom),
+/// desplazamiento y giro.
 ///
-/// - Zona muerta: los cambios menores a unos pixeles se acumulan y no se
-///   aplican hasta sumar lo suficiente, para que el temblor no mueva la camara.
-/// - Dominio: si uno de los dos movimientos es mucho menor que el otro, se
-///   descarta. Un pellizco no desplaza y un desplazamiento no acerca.
+/// - Zona muerta: un movimiento menor a unos pixeles se acumula y no se
+///   aplica hasta sumar lo suficiente, para que el temblor no mueva nada.
+/// - Dominio: cada movimiento se compara, en pixeles, con el mayor de los
+///   tres. Si es mucho menor, se descarta: un pellizco no desplaza ni gira, y
+///   un giro no acerca. El giro se mide como el arco que recorre cada dedo.
 /// - Amortiguacion: la salida sigue a la entrada con un promedio movil.
-/// - Limite: cada paso de zoom se recorta para que un salto no cruce toda la
-///   distancia de la camara.
+/// - Limite: cada paso de zoom se recorta.
 final class PinchFilter {
   static const double deadZoomPx = 2;
   static const double deadPanPx = 2;
+
+  /// Arco minimo, en pixeles, que recorre un dedo antes de contar como giro.
+  /// Es mayor que las otras zonas muertas: girar sin querer es lo mas facil.
+  static const double deadRotatePx = 6;
   static const double dominance = 0.4;
   static const double smoothing = 0.5;
   static const double maxScroll = 150;
@@ -131,35 +157,42 @@ final class PinchFilter {
   double _accZoomPx = 0;
   double _accScroll = 0;
   Offset _accPan = Offset.zero;
+  double _accAngle = 0;
   double _scroll = 0;
   Offset _pan = Offset.zero;
+  double _rotation = 0;
 
   PinchOutput apply(PinchStep step) {
     _accZoomPx += step.distance - step.previousDistance;
     _accScroll += step.scrollDelta;
     _accPan += step.midpointDelta;
+    _accAngle += step.angleDelta;
     final zoomMag = _accZoomPx.abs();
     final panMag = _accPan.distance;
+    final rotMag = _accAngle.abs() * step.distance / 2;
+    final biggest = math.max(zoomMag, math.max(panMag, rotMag));
     var zoom = 0.0;
     var pan = Offset.zero;
-    final zoomPast = zoomMag >= deadZoomPx;
-    final panPast = panMag >= deadPanPx;
-    if (zoomPast && zoomMag >= panMag * dominance) {
-      zoom = _accScroll.clamp(-maxScroll, maxScroll);
-      _accZoomPx = 0;
-      _accScroll = 0;
-    } else if (zoomPast) {
+    var rotation = 0.0;
+    bool wins(double mag, double dead) => mag >= dead && mag >= biggest * dominance;
+    if (zoomMag >= deadZoomPx) {
+      if (wins(zoomMag, deadZoomPx)) {
+        zoom = _accScroll.clamp(-maxScroll, maxScroll);
+      }
       _accZoomPx = 0;
       _accScroll = 0;
     }
-    if (panPast && panMag >= zoomMag * dominance) {
-      pan = _accPan;
+    if (panMag >= deadPanPx) {
+      if (wins(panMag, deadPanPx)) pan = _accPan;
       _accPan = Offset.zero;
-    } else if (panPast) {
-      _accPan = Offset.zero;
+    }
+    if (rotMag >= deadRotatePx) {
+      if (wins(rotMag, deadRotatePx)) rotation = _accAngle;
+      _accAngle = 0;
     }
     _scroll += (zoom - _scroll) * smoothing;
     _pan += (pan - _pan) * smoothing;
-    return PinchOutput(_scroll, _pan);
+    _rotation += (rotation - _rotation) * smoothing;
+    return PinchOutput(_scroll, _pan, _rotation);
   }
 }

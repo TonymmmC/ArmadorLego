@@ -82,6 +82,10 @@ final class CameraRig {
     _clampTarget();
   }
 
+  /// Gira la vista alrededor del centro. Positivo: la escena gira en el
+  /// sentido de las agujas del reloj, visto desde arriba.
+  void twist(double radians) => _goalYaw += radians;
+
   void focus(Vector3 point) => _goalTarget.setFrom(point);
 
   /// Encuadra una construccion: objetivo en `center` y distancia dentro de los limites.

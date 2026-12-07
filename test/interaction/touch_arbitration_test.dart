@@ -136,28 +136,27 @@ void main() {
     expect((rig.target - before).length, greaterThan(0.1));
   });
 
-  test('el segundo dedo cancela la pieza en el aire sin cambiar nada', () {
+  test('el segundo dedo no suelta la pieza: se coloca al soltar los dos', () {
     placeCenterBrick();
-    final original = controller.assembly.bricks.single.origin;
     // Dedo 1 sobre la pieza y la arrastra.
     input.onPointerDown(_down(1, const Offset(200, 400)));
     input.onPointerMove(_move(1, const Offset(260, 330)));
     input.onPointerMove(_move(1, const Offset(300, 300)));
     input.flush();
     expect(controller.drag, isNotNull);
-    // Aparece el segundo dedo: la accion se cancela.
+    final carriedOrigin = controller.drag!.group.anchor.origin;
+    // Aparece el segundo dedo: la pieza sigue en la mano, quieta.
     input.onPointerDown(_down(2, const Offset(100, 600)));
-    expect(controller.drag, isNull);
-    expect(input.carrying.value, isFalse);
-    // Soltar los dedos no coloca nada ni mueve la pieza.
+    expect(controller.drag, isNotNull);
+    expect(controller.drag!.group.anchor.origin, carriedOrigin);
+    // Con un dedo suelto sigue en la mano.
     input.onPointerUp(_up(1, const Offset(300, 300)));
+    expect(controller.drag, isNotNull);
+    // Al soltar el ultimo se coloca donde estaba.
     input.onPointerUp(_up(2, const Offset(100, 600)));
+    expect(controller.drag, isNull);
     expect(controller.assembly.brickCount, 1);
-    expect(controller.assembly.bricks.single.origin, original);
-    expect(controller.canUndo, isTrue);
-    controller.undo();
-    controller.undo();
-    expect(controller.assembly.brickCount, 0);
+    expect(controller.assembly.bricks.single.origin, carriedOrigin);
   });
 
   test('soltar un dedo no dispara acciones ni mueve la camara', () {
