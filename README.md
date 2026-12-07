@@ -95,15 +95,17 @@ base de piezas que usan los editores LEGO de escritorio. `tools/ldraw2glb` las c
 a GLB: +Y arriba, 1 unidad = 1 stud, origen en el centro de la base, un solo material
 blanco que la app tine por color.
 
-32 piezas en cinco categorias, mas la placa base 3811 (32x32):
+78 tipos de pieza en siete categorias, mas la placa base 3811 (32x32):
 
 | Categoria | Piezas LDraw |
 |-----------|--------------|
-| Ladrillos | 3005, 3004, 3622, 3010, 3009, 3008, 3003, 3002, 3001, 2456, 3007 |
-| Plates | 3024, 3023, 3623, 3710, 3666, 3022, 3021, 3020, 3795, 3034, 3031, 3958 |
-| Tiles | 3070b, 3069b, 3068b |
-| Pendientes | 3039, 3040b, 3298, 3665 |
-| Redondas | 3062b, 4073 |
+| Ladrillos | 3003, 3001, 3002, 2456, 3007, 3005, 3004, 3622, 3010, 3009, 3008 |
+| Plates | 3024, 3023, 3623, 3710, 3666, 3022, 3021, 3020, 3795, 3034, 3031, 3958, 3460, 3832, 3032, 3035, 3030, 3036, 41539 |
+| Tiles | 3070b, 3069b, 3068b, 63864, 2431, 6636, 26603, 87079 |
+| Pendientes | 3039, 3040b, 3298, 3665, 3038, 3037, 4286, 60481, 3660 |
+| Redondas | 3062b, 4073, 3941, 4032, 4589, 3942 |
+| Especiales | 3245a, 2453, 2454, 3700, 3701, 3894, 60592, 60593, 60594, 60596 |
+| Naturaleza | 3742, 35473, 2423, 2417, 3470, 3471, 3778, 33320, 2546, 30115, 11602, 12888, 35757, 30103, 12891 |
 
 **Studs por celda.** Cada pieza declara en que celdas tiene studs arriba. Un tile no
 tiene ninguno: no acepta piezas encima. Una pendiente solo los tiene en su fila alta.
