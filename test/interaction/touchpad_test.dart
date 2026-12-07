@@ -6,7 +6,9 @@ import 'package:brick_assembler/interaction/touch_gestures.dart';
 import 'package:brick_assembler/interaction/viewport_input.dart';
 import 'package:brick_assembler/rendering/brick_scene.dart';
 import 'package:flutter/gestures.dart';
+import 'package:brick_assembler/ui/panel.dart';
 import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
@@ -207,6 +209,39 @@ void main() {
       await pumpScene(tester);
       final start = distance();
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      pointer.hover(const Offset(500, 300));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await tester.pump();
+      expect(distance(), lessThan(start));
+    });
+
+    testWidgets('un panel fijo reclama la rueda y la escena sigue haciendo zoom',
+        (tester) async {
+      await tester.pumpWidget(ShadApp(
+        home: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerSignal: input.onPointerSignal,
+          child: Stack(children: [
+            const Positioned.fill(child: SizedBox.expand()),
+            Positioned(
+              left: 0,
+              top: 0,
+              width: 100,
+              height: 100,
+              child: FloatingPanel(
+                onClaim: input.claimUi,
+                child: const Text('panel'),
+              ),
+            ),
+          ]),
+        ),
+      ));
+      final start = distance();
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      pointer.hover(const Offset(50, 50));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await tester.pump();
+      expect(distance(), start);
       pointer.hover(const Offset(500, 300));
       await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
       await tester.pump();

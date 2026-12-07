@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -16,15 +17,11 @@ final class FloatingPanel extends StatelessWidget {
     required this.child,
     required this.onClaim,
     this.padding = EdgeInsets.zero,
-    this.onClaimWheel,
     this.excludeFocus = true,
   });
 
   final Widget child;
   final VoidCallback onClaim;
-
-  /// Si existe, la rueda sobre el panel la reclama y no llega a la escena.
-  final VoidCallback? onClaimWheel;
 
   /// Falso en paneles con un campo de texto: ese panel decide que excluir.
   final bool excludeFocus;
@@ -35,7 +32,9 @@ final class FloatingPanel extends StatelessWidget {
     final scheme = ShadTheme.of(context).colorScheme;
     return Listener(
       onPointerDown: (_) => onClaim(),
-      onPointerSignal: onClaimWheel == null ? null : (_) => onClaimWheel!(),
+      // La rueda sobre el panel no llega a la camara de la escena.
+      onPointerSignal: (event) => GestureBinding.instance.pointerSignalResolver
+          .register(event, (_) {}),
       child: ExcludeFocus(
         excluding: excludeFocus,
         child: DefaultTextStyle.merge(

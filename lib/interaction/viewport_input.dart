@@ -227,11 +227,6 @@ final class ViewportInput {
   /// Un panel de la UI recibio el clic: la escena no lo usa para la camara.
   void claimUi() => _uiClaimed = true;
 
-  bool _wheelClaimed = false;
-
-  /// La rueda giro sobre un panel: no acerca ni aleja la escena.
-  void claimWheel() => _wheelClaimed = true;
-
   /// Enfoca el campo de busqueda de piezas (atajos `/` y Ctrl+F).
   VoidCallback? focusSearch;
 
@@ -488,10 +483,6 @@ final class ViewportInput {
       return;
     }
     if (event is! PointerScrollEvent) return;
-    if (_wheelClaimed) {
-      _wheelClaimed = false;
-      return;
-    }
     touchMode.value = false;
     final delta = event.scrollDelta;
     switch (TouchGestures.classifyScroll(event.kind,

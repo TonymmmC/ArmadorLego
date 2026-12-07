@@ -69,7 +69,6 @@ final class _PartsPanelState extends State<PartsPanel> {
       child: Stack(children: [
         FloatingPanel(
           onClaim: widget.input.claimUi,
-          onClaimWheel: widget.input.claimWheel,
           excludeFocus: false,
           child: ListenableBuilder(
             listenable: Listenable.merge([widget.controller, _search]),
