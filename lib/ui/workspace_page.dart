@@ -236,14 +236,16 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   void _frameBuild() {
     final bricks = _controller.assembly.bricks.toList();
-    if (bricks.isEmpty) {
-      if (_controller.assembly.fixed.isNotEmpty) {
-        _rig.frame(vm.Vector3.zero(), _controller.baseSize * 1.4 + 6);
-      }
-      return;
-    }
+    final fixed = _controller.assembly.fixed;
+    if (bricks.isEmpty && fixed.isEmpty) return;
     final lo = vm.Vector3(1e9, 1e9, 1e9);
     final hi = vm.Vector3(-1e9, -1e9, -1e9);
+    // Las piezas fijas cuentan por su posicion (LDU, y hacia abajo).
+    for (final piece in fixed) {
+      final x = piece.pose[0] / 20, y = -piece.pose[1] / 20, z = -piece.pose[2] / 20;
+      lo.setValues(math.min(lo.x, x), math.min(lo.y, y), math.min(lo.z, z));
+      hi.setValues(math.max(hi.x, x), math.max(hi.y, y), math.max(hi.z, z));
+    }
     for (final box in bricks.map((brick) => brick.bounds)) {
       lo.setValues(math.min(lo.x, box.min.x / 2),
           math.min(lo.y, box.min.y * LegoUnits.plateHeight),
@@ -252,7 +254,8 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           math.max(hi.y, box.max.y * LegoUnits.plateHeight),
           math.max(hi.z, box.max.z / 2));
     }
-    final radius = (hi - lo).length / 2;
+    // Una pieza fija se mide por su origen: se suma su tamano tipico.
+    final radius = (hi - lo).length / 2 + (fixed.isEmpty ? 0 : 3);
     final (distance, lift) = _framing(radius);
     _rig.frame((lo + hi) * 0.5, distance, lift: lift);
   }
@@ -315,6 +318,10 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   Future<void> _loadExample(ExampleModel model) async {
     final text = await rootBundle.loadString(model.asset);
     if (!mounted) return;
+    if (model.isLdraw) {
+      _importLdraw(text, quiet: true);
+      return;
+    }
     _load(text, failure: 'No se pudo cargar', animate: true);
   }
 
@@ -338,11 +345,13 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     _rig.frame(vm.Vector3.zero(), _controller.baseSize * 1.4 + 6);
   }
 
-  void _importLdraw(String text) {
+  /// Importa un modelo LDraw y lo encuadra. Con `quiet` (ejemplos) no avisa.
+  void _importLdraw(String text, {bool quiet = false}) {
     _input.stopStamping();
     try {
       final result = _controller.importLdraw(text);
-      _rig.frame(vm.Vector3.zero(), result.baseSize * 1.4 + 6);
+      _frameBuild();
+      if (quiet) return;
       final omitted = result.placeholders;
       ShadToaster.of(context).show(ShadToast(
         title: const Text('Modelo importado'),

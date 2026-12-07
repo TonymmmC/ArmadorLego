@@ -123,7 +123,8 @@ final class FileMenus extends StatelessWidget {
 IconData _exampleIcon(ExampleModel model) => switch (model.id) {
       'avion' => LucideIcons.plane,
       'ciudad' => LucideIcons.building2,
-      'auto' => LucideIcons.car,
+      'auto' || 'auto-blanco' => LucideIcons.car,
+      'dragon' || 'fenix' || 'serpiente' => LucideIcons.bird,
       _ => LucideIcons.house,
     };
 

@@ -24,7 +24,7 @@ Demo: https://tonymmmc.github.io/ArmadorLego/ (funciona en escritorio y celular)
 
 - Colocar varias: clic (sin arrastrar) en una pieza del panel. La guia sigue al cursor y cada clic coloca una copia. Esc, clic derecho u otro clic en la misma pieza terminan.
 - Copiar pieza y color: clic con la rueda sobre una pieza de la escena.
-- Barra superior (escritorio y movil): Archivo (Nueva, Importar, Exportar, Importar LDraw, tamano de base), Ejemplos (avion, casa, auto, ciudad) y deshacer, rehacer, sonido y ayuda. En ancho compacto, Piezas y la ayuda se abren desde la misma barra.
+- Barra superior (escritorio y movil): Archivo (Nueva, Importar, Exportar, Importar LDraw, tamano de base), Ejemplos (avion, casa, auto, ciudad, dragon, fenix, serpiente marina y auto blanco) y deshacer, rehacer, sonido y ayuda. En ancho compacto, Piezas y la ayuda se abren desde la misma barra.
 - Nueva vacia la placa sin confirmar. Importar y Ejemplos reemplazan la escena y encuadran la camara. Las tres se deshacen.
 - Base: 32x32 o 48x48 studs. Al agrandar se conservan las piezas; al achicar se quitan las que quedan fuera y el historial se descarta. Un modelo guardado recuerda su base.
 - Colgar: apuntar a la mitad baja de la cara lateral de una pieza elevada ofrece colocar la pieza debajo, encajada en su base. Levantar la pieza de arriba se lleva lo que cuelga solo de ella.
@@ -207,11 +207,11 @@ Archivo > Importar LDraw lee `.ldr` y `.mpd` (`domain/ldraw_import.dart`).
 - Los colores fuera de la paleta pasan al mas cercano.
 - El origen LDraw de cada pieza (centro de huella y plano inferior) esta medido en `ldraw_origins.dart` con `tools/ldraw2glb`: `ORIGINS_ONLY=1 ORIGINS=origins.json node convert.mjs <ldraw> ./out <ids>` y `node gen-dart-tables.mjs`.
 
-Las piezas fijas viajan en el JSON (`fixed`). No hay modelos del repositorio OMR incluidos: su descarga pasa por una accion de la pagina, sin enlace directo.
+Las piezas fijas viajan en el JSON (`fixed`). Las piezas con giros que no son de 90 grados, o con medidas que no son studs enteros (rotulas, bisagras), se importan como piezas fijas en su posicion exacta.
 
 ## Ejemplos
 
-`assets/models/` trae avion, casa, auto y ciudad. Auto y ciudad salen de `tool/gen_examples.dart`:
+`assets/models/` trae avion, casa, auto y ciudad; `assets/examples/` trae cuatro modelos del OMR (dragon, fenix, serpiente marina y auto blanco), que se importan con el lector LDraw: 713, 469, 469 y 24 piezas, sin cajas grises. Auto y ciudad salen de `tool/gen_examples.dart`:
 
 ```bash
 flutter test tool/gen_examples.dart
@@ -230,12 +230,14 @@ Cada pieza es una malla propia. La ciudad suma unas 485 mallas, el doble de llam
 - Ruedas con su propio color.
 - Version Windows y Android (mismo codigo; requiere toolchains nativos).
 - Instancias por GPU para construcciones de miles de piezas.
-- Modelos del OMR como ejemplos, con atribucion al autor.
 
 ## Licencias de terceros
 
 - Mallas de piezas: biblioteca [LDraw](https://library.ldraw.org), licencia CC BY 4.0 (las piezas de la version usada).
   Atribucion: piezas de la LDraw Parts Library, convertidas a GLB con `tools/ldraw2glb`.
+- Modelos de ejemplo: [Official Model Repository](https://library.ldraw.org/omr) de LDraw, licencia CC BY 4.0. Los archivos `.mpd` de `assets/examples/` conservan su encabezado original.
+  - Dragon, Fenix y Serpiente marina: set 31161 Medieval Dragon (Creator 3-in-1), autor Philippe Hurbain [Philo]. [library.ldraw.org/omr/sets/5814](https://library.ldraw.org/omr/sets/5814)
+  - Auto blanco: set 6426 Super Cycle Center, autor Ken Drew [Ken]. [library.ldraw.org/omr/sets/5840](https://library.ldraw.org/omr/sets/5840)
 - Sonidos: grabaciones de Freesound con licencia CC0 1.0 y sonidos de Kenney (CC0).
   Fuentes y autores en `assets/sounds/CREDITS.md`.
 

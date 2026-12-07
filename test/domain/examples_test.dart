@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ejemplos', () {
-    for (final model in ExampleModel.all) {
+    for (final model in ExampleModel.all.where((m) => !m.isLdraw)) {
       test('${model.name} carga completo y valido', () {
         final controller = AssemblyController()
           ..loadJson(File(model.asset).readAsStringSync());

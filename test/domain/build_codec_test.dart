@@ -172,7 +172,7 @@ void main() {
   });
 
   group('modelos de ejemplo', () {
-    for (final model in ExampleModel.all) {
+    for (final model in ExampleModel.all.where((m) => !m.isLdraw)) {
       test('${model.name}: cada pieza encaja segun el solver', () {
         final source = File(model.asset).readAsStringSync();
         final plate = BuildCodec.readBase(source).box;
