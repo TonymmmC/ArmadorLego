@@ -219,6 +219,13 @@ abstract final class BrickCatalog {
     BrickType(id: '54200', name: 'Pendiente 31 1x1', width: 1, depth: 1, heightPlates: 2, category: BrickCategory.city, shape: BrickShape.slope, studCells: []),
     // El stud del jumper cae en el centro de la pieza, entre dos celdas.
     BrickType(id: '15573', name: 'Plate 1x2 con stud central', width: 2, depth: 1, heightPlates: 1, category: BrickCategory.city, studCells: [], extraStudPoints: [(2, 1)]),
+    BrickType(id: '3185', name: 'Cerca 1x4x2', width: 4, depth: 1, heightPlates: 6, category: BrickCategory.city, studCells: []),
+    BrickType(id: '3633', name: 'Cerca 1x4x1', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.city, studCells: []),
+    BrickType(id: '3659', name: 'Arco 1x4', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.city),
+    BrickType(id: '6111', name: 'Ladrillo 1x10', width: 10, depth: 1, heightPlates: 3, category: BrickCategory.bricks),
+    BrickType(id: '6112', name: 'Ladrillo 1x12', width: 12, depth: 1, heightPlates: 3, category: BrickCategory.bricks),
+    BrickType(id: '60479', name: 'Plate 1x12', width: 12, depth: 1, heightPlates: 1, category: BrickCategory.plates),
+    BrickType(id: '4162', name: 'Tile 1x8', width: 8, depth: 1, heightPlates: 1, category: BrickCategory.tiles, shape: BrickShape.tile, studCells: []),
     // Vehiculos. El chasis es 4600 con dos ruedas (tools/ldraw2glb/composite):
     // la huella es 2x2 y las ruedas sobresalen a los lados.
     BrickType(id: 'chasis-4600', name: 'Chasis con ruedas', width: 2, depth: 2, heightPlates: 3, category: BrickCategory.vehicles, rolls: true),
@@ -256,11 +263,16 @@ abstract final class BrickPalette {
   static const brightPink = BrickColor(29, 'Rosado', 0xFF9ECD);
   static const magenta = BrickColor(26, 'Magenta', 0x901F76);
   static const mediumBlue = BrickColor(73, 'Celeste', 0x7396C8);
+  static const darkRed = BrickColor(320, 'Rojo oscuro', 0x720E0F);
+  static const darkTan = BrickColor(28, 'Tostado oscuro', 0x958A73);
+  static const darkBlue = BrickColor(272, 'Azul oscuro', 0x19325A);
+  static const darkOrange = BrickColor(484, 'Naranja oscuro', 0xA95500);
 
   static const List<BrickColor> all = [
     red, orange, yellow, lime, green, darkGreen,
     mediumBlue, blue, brightPink, magenta, reddishBrown, tan,
     white, grey, darkGrey, black,
+    darkRed, darkTan, darkBlue, darkOrange,
   ];
 
   static BrickColor byCode(int code) =>
