@@ -8,6 +8,7 @@ import '../interaction/viewport_input.dart';
 import 'brick_icon.dart';
 import 'color_dot.dart';
 import 'panel.dart';
+import 'part_search_field.dart';
 import 'ui_scale.dart';
 import 'parts_panel.dart' show Divider;
 
@@ -42,6 +43,8 @@ final class _PartsSheetState extends State<PartsSheet> {
   late bool _open = widget.startOpen;
   late BrickCategory _category = widget.controller.selectedType.category;
   late BrickType _lastSelected = widget.controller.selectedType;
+  final PartSearchController _search = PartSearchController();
+  bool _searching = false;
 
   @override
   void initState() {
@@ -52,7 +55,14 @@ final class _PartsSheetState extends State<PartsSheet> {
   @override
   void dispose() {
     widget.controller.removeListener(_followSelection);
+    _search.dispose();
     super.dispose();
+  }
+
+  void _closeSearch() {
+    _search.clear();
+    _search.dismiss();
+    setState(() => _searching = false);
   }
 
   void _followSelection() {
@@ -72,9 +82,10 @@ final class _PartsSheetState extends State<PartsSheet> {
       child: Stack(children: [
         FloatingPanel(
           onClaim: widget.input.claimUi,
+          excludeFocus: false,
           child: ListenableBuilder(
-            listenable:
-                Listenable.merge([widget.controller, widget.input.carrying]),
+            listenable: Listenable.merge(
+                [widget.controller, widget.input.carrying, _search]),
             builder: (context, _) {
               final open = _open && !widget.input.carrying.value;
               return AnimatedSize(
@@ -82,12 +93,20 @@ final class _PartsSheetState extends State<PartsSheet> {
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  open ? _openHeader() : _closedHeader(),
+                  open
+                      ? (_searching
+                          ? _searchHeader()
+                          : ExcludeFocus(child: _openHeader()))
+                      : ExcludeFocus(child: _closedHeader()),
                   if (open) ...[
                     _line(context),
-                    SizedBox(height: 132, child: _partsList()),
+                    SizedBox(
+                        height: 132,
+                        child: ExcludeFocus(child: _partsList())),
                     _line(context),
-                    SizedBox(height: 52, child: _colorsList()),
+                    SizedBox(
+                        height: 52,
+                        child: ExcludeFocus(child: _colorsList())),
                   ],
                 ]),
               );
@@ -129,7 +148,39 @@ final class _PartsSheetState extends State<PartsSheet> {
               ],
             ),
           ),
+          ShadIconButton.ghost(
+            width: UiScale.target(context, _tap),
+            height: UiScale.target(context, _tap),
+            iconSize: 20,
+            icon: const Icon(LucideIcons.search),
+            onPressed: () => setState(() => _searching = true),
+          ),
           _toggle(open: true),
+          const SizedBox(width: 4),
+        ]),
+      );
+
+  /// Campo de busqueda en lugar de las categorias; la x lo cierra.
+  Widget _searchHeader() => SizedBox(
+        height: 56,
+        child: Row(children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: PartSearchField(
+                search: _search,
+                autofocus: true,
+                onClose: _closeSearch,
+              ),
+            ),
+          ),
+          ShadIconButton.ghost(
+            width: UiScale.target(context, _tap),
+            height: UiScale.target(context, _tap),
+            iconSize: 20,
+            icon: const Icon(LucideIcons.x),
+            onPressed: _closeSearch,
+          ),
           const SizedBox(width: 4),
         ]),
       );
@@ -148,6 +199,7 @@ final class _PartsSheetState extends State<PartsSheet> {
           color: Color(color.argb),
           selected: true,
           input: widget.input,
+          onPicked: _search.dismiss,
           width: 84,
           height: 52,
           iconSize: const Size(56, 42),
@@ -184,10 +236,13 @@ final class _PartsSheetState extends State<PartsSheet> {
   }
 
   Widget _partsList() {
-    final types = BrickCatalog.inCategory(_category);
+    final searching = _searching && _search.active;
+    final types =
+        searching ? _search.results : BrickCatalog.inCategory(_category);
+    if (searching && types.isEmpty) return const NoResults();
     final color = Color(widget.controller.selectedColor.argb);
     return ListView.separated(
-      key: PageStorageKey(_category),
+      key: PageStorageKey(searching ? 'resultados' : _category),
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       itemCount: types.length,
@@ -197,6 +252,7 @@ final class _PartsSheetState extends State<PartsSheet> {
         color: color,
         selected: widget.controller.selectedType == types[index],
         input: widget.input,
+        onPicked: _search.dismiss,
         width: 104,
         height: 120,
         iconSize: const Size(84, 63),
@@ -279,6 +335,7 @@ final class _PartCard extends StatelessWidget {
     required this.color,
     required this.selected,
     required this.input,
+    required this.onPicked,
     required this.width,
     required this.height,
     required this.iconSize,
@@ -289,6 +346,7 @@ final class _PartCard extends StatelessWidget {
   final Color color;
   final bool selected;
   final ViewportInput input;
+  final VoidCallback onPicked;
   final double width;
   final double height;
   final Size iconSize;
@@ -300,10 +358,14 @@ final class _PartCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Listener(
       // Pointer down crudo: arrastrar hacia arriba saca la pieza a la escena.
-      onPointerDown: (event) => input.pickFromPanel(
-        type,
-        touch: event.kind == PointerDeviceKind.touch,
-      ),
+      onPointerDown: (event) {
+        // Al elegir una pieza el teclado se cierra.
+        onPicked();
+        input.pickFromPanel(
+          type,
+          touch: event.kind == PointerDeviceKind.touch,
+        );
+      },
       child: Container(
         width: width,
         height: height,

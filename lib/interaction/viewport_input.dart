@@ -227,6 +227,14 @@ final class ViewportInput {
   /// Un panel de la UI recibio el clic: la escena no lo usa para la camara.
   void claimUi() => _uiClaimed = true;
 
+  bool _wheelClaimed = false;
+
+  /// La rueda giro sobre un panel: no acerca ni aleja la escena.
+  void claimWheel() => _wheelClaimed = true;
+
+  /// Enfoca el campo de busqueda de piezas (atajos `/` y Ctrl+F).
+  VoidCallback? focusSearch;
+
   void onPointerDown(PointerDownEvent event) {
     final isTouch = event.kind == PointerDeviceKind.touch;
     final claimedByUi = _uiClaimed && !_spawnArmed;
@@ -463,6 +471,10 @@ final class ViewportInput {
 
   void onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
+    if (_wheelClaimed) {
+      _wheelClaimed = false;
+      return;
+    }
     touchMode.value = false;
     final pick = _pick(event.localPosition);
     rig.zoomAt(event.scrollDelta.dy, pick?.point ?? scene?.rayAtHeight(0));
@@ -470,10 +482,17 @@ final class ViewportInput {
 
   KeyEventResult onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
+    // Con un campo de texto enfocado las teclas son del texto: R, Supr y
+    // Esc no actuan sobre la escena.
+    if (_typing()) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
     final command = keys.isControlPressed || keys.isMetaPressed;
     final key = event.logicalKey;
-    if (command && key == LogicalKeyboardKey.keyZ) {
+    if ((command && key == LogicalKeyboardKey.keyF ||
+            key == LogicalKeyboardKey.slash) &&
+        focusSearch != null) {
+      focusSearch!();
+    } else if (command && key == LogicalKeyboardKey.keyZ) {
       _withoutGuide(keys.isShiftPressed ? _controller.redo : _controller.undo);
     } else if (command && key == LogicalKeyboardKey.keyY) {
       _withoutGuide(_controller.redo);
@@ -496,6 +515,11 @@ final class ViewportInput {
     }
     return KeyEventResult.handled;
   }
+
+  static bool _typing() =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<EditableText>() !=
+      null;
 
   void _pressAt(Offset position) {
     final hit = _pick(position);
