@@ -4,6 +4,8 @@ Entorno 3D en Flutter para armar y desarmar construcciones con ladrillos LEGO.
 Cada pieza se toma con el mouse, se mueve, se rota y encaja en los studs de otra.
 No hay un boton de "armar": el ensamblaje es manual, pieza por pieza.
 
+Demo: https://tonymmmc.github.io/ArmadorLego/ (funciona en escritorio y celular).
+
 ## Controles
 
 | Entrada | Accion |
@@ -147,7 +149,8 @@ encaje (placa, choques, conexion). Los ejemplos de `assets/models/` usan el mism
 
 ## Ejecutar
 
-Requiere Flutter 3.44 o superior (probado con 3.50.1).
+Requiere Flutter 3.44 o superior (probado con 3.50.1). Los modelos 3D y los sonidos
+vienen en el repositorio: no hay pasos previos.
 
 ```bash
 flutter pub get
@@ -160,6 +163,9 @@ Compilar para publicar:
 ```bash
 flutter build web --release
 ```
+
+La demo se publica sola en GitHub Pages con cada cambio en `main`
+(`.github/workflows/pages.yml`, con `--base-href /ArmadorLego/`).
 
 ## Pruebas
 
@@ -182,6 +188,13 @@ cuadradas 1x1 no. Plantas y animales usan su base real (1x1 o 2x2) y sobresalen.
 - Version Windows y Android (mismo codigo; requiere toolchains nativos).
 - Guardar y abrir construcciones en formato `.ldr`.
 - Instancias por GPU para construcciones de miles de piezas.
+
+## Licencias de terceros
+
+- Mallas de piezas: biblioteca [LDraw](https://library.ldraw.org), licencia CC BY 2.0.
+  Atribucion: piezas de la LDraw Parts Library, convertidas a GLB con `tools/ldraw2glb`.
+- Sonidos: grabaciones de Freesound con licencia CC0 1.0 y sonidos de Kenney (CC0).
+  Fuentes y autores en `assets/sounds/CREDITS.md`.
 
 LEGO es una marca de The LEGO Group, que no patrocina ni respalda este proyecto.
 LDraw es una marca de Estate of James Jessiman.
