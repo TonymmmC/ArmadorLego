@@ -439,10 +439,12 @@ final class _CompactBarState extends State<CompactBar> {
           ),
           ShadPopover(
             controller: _menu,
-            // Borde derecho con el boton: queda el margen de la barra.
+            // Bajo el boton y con el borde derecho a su altura: queda el margen
+            // de la barra. En ShadAnchorAuto el ancla vertical 1 abre hacia
+            // abajo y la horizontal -1 pega el borde derecho al objetivo.
             anchor: const ShadAnchorAuto(
               offset: Offset(0, 4),
-              followerAnchor: Alignment.topRight,
+              followerAnchor: Alignment.bottomLeft,
               targetAnchor: Alignment.bottomRight,
             ),
             popover: (context) => SizedBox(
