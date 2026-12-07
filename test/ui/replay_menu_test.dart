@@ -1,3 +1,4 @@
+import 'package:brick_assembler/application/app_settings.dart';
 import 'package:brick_assembler/application/assembly_controller.dart';
 import 'package:brick_assembler/domain/grid.dart';
 import 'package:brick_assembler/ui/touch_controls.dart';
@@ -21,7 +22,7 @@ void main() {
     sound.dispose();
   });
 
-  Future<void> openFileMenu(WidgetTester tester) async {
+  Future<void> openFileMenu(WidgetTester tester, {AppSettings? settings}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -40,6 +41,7 @@ void main() {
           onDownload: () {},
           onExample: (_) {},
           onReplay: () => replays++,
+          settings: settings,
         ),
       ),
     ));
@@ -72,5 +74,19 @@ void main() {
     await tester.tap(find.text('Ver armado'));
     await tester.pumpAndSettle();
     expect(replays, 1);
+  });
+
+  testWidgets('Ver armado queda deshabilitado en modo Al instante',
+      (tester) async {
+    final settings = AppSettings(MemorySettingsStore(), touchFirst: true)
+      ..setAnimateBuilds(false);
+    addTearDown(settings.dispose);
+    controller.beginSpawn(silent: true);
+    controller.dragTo([const GridPos(1, 0, 1)]);
+    controller.endDrag();
+    await openFileMenu(tester, settings: settings);
+    final item = tester.widget<ShadContextMenuItem>(
+        find.widgetWithText(ShadContextMenuItem, 'Ver armado'));
+    expect(item.enabled, isFalse);
   });
 }

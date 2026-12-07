@@ -88,7 +88,8 @@ final class FileMenus extends StatelessWidget {
                       hint: 'Suma a la escena'),
                 if (onReplay != null)
                   item(LucideIcons.play, 'Ver armado', onReplay!,
-                      enabled: controller.assembly.brickCount > 0,
+                      enabled: controller.assembly.brickCount > 0 &&
+                          (settings?.animateBuilds ?? true),
                       hint: 'Anima la construcción'),
                 item(LucideIcons.download, 'Descargar', onDownload,
                     enabled: hasBricks, hint: 'Guarda un .json'),

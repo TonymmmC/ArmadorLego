@@ -328,6 +328,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   /// Reproduce el armado de la construccion actual con la velocidad elegida.
   void _replayBuild() {
+    if (!_settings.animateBuilds) return;
     _input.stopStamping();
     _controller.replayBuild(
         piecesPerSecond: _settings.buildSpeed.piecesPerSecond);
