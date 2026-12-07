@@ -85,6 +85,10 @@ final class ViewportInput {
 
   /// True mientras dura la colocacion continua. La UI muestra la pista.
   final ValueNotifier<bool> stamping = ValueNotifier(false);
+
+  /// True mientras una construccion agregada espera lugar. El grupo sigue al
+  /// cursor; un clic o `confirmAdding` lo fija, Esc lo cancela.
+  final ValueNotifier<bool> adding = ValueNotifier(false);
   int _stampTurns = 0;
   bool _reclickedStampType = false;
   bool _middlePressed = false;
@@ -116,6 +120,7 @@ final class ViewportInput {
     selection.dispose();
     carrying.dispose();
     stamping.dispose();
+    adding.dispose();
   }
 
   /// La seleccion vive mientras `hovered` apunte a la misma pieza: deshacer,
@@ -141,6 +146,10 @@ final class ViewportInput {
 
   /// Boton quitar: la pieza en el aire (con su pila) o la seleccionada.
   void removeCurrent() {
+    if (adding.value) {
+      stopStamping();
+      return;
+    }
     final drag = _controller.drag;
     if (drag != null) {
       _controller.cancelDrag();
@@ -155,7 +164,29 @@ final class ViewportInput {
 
   void redo() => _withoutGuide(_controller.redo);
 
+  /// Empieza a ubicar el grupo preparado con `beginAddBuild`: parte del
+  /// centro de la vista y sigue al cursor.
+  void beginAdding() {
+    if (_controller.drag == null) return;
+    stamping.value = false;
+    adding.value = true;
+    _lift = 0;
+    _grabDelta = vm.Vector2.zero();
+    _dragAt(Offset(viewport.width / 2, viewport.height / 2));
+  }
+
+  /// Fija el grupo si su lugar es valido; si no, sigue en el aire.
+  void confirmAdding() {
+    if (!adding.value) return;
+    if (_controller.confirmAdd()) adding.value = false;
+  }
+
   void stopStamping() {
+    if (adding.value) {
+      adding.value = false;
+      _controller.cancelDrag();
+      return;
+    }
     if (!stamping.value) return;
     stamping.value = false;
     _stampTurns = 0;
@@ -189,7 +220,7 @@ final class ViewportInput {
       } else {
         _startSpawn(event.localPosition);
       }
-    } else if (stamping.value) {
+    } else if (stamping.value || adding.value) {
       _mode = _Mode.stampPress;
     } else {
       _pressAt(event.localPosition);
@@ -305,7 +336,7 @@ final class ViewportInput {
       return;
     }
     if (event.pointer != _pointer) return;
-    _controller.cancelDrag();
+    if (!adding.value) _controller.cancelDrag();
     _reset();
   }
 
@@ -330,6 +361,8 @@ final class ViewportInput {
     } else if (key == LogicalKeyboardKey.delete ||
         key == LogicalKeyboardKey.backspace) {
       _removeHovered();
+    } else if (key == LogicalKeyboardKey.enter && adding.value) {
+      confirmAdding();
     } else if (key == LogicalKeyboardKey.escape) {
       stopStamping();
       _controller.cancelDrag();
@@ -396,6 +429,13 @@ final class ViewportInput {
   /// Sin boton apretado: en colocacion continua mueve la guia; si no,
   /// resalta la pieza bajo el cursor.
   void _hoverAt(Offset position) {
+    if (adding.value) {
+      if (_controller.drag != null) {
+        _grabDelta = vm.Vector2.zero();
+        _dragAt(position);
+      }
+      return;
+    }
     if (!stamping.value) {
       _updateHover(position);
       return;
@@ -413,6 +453,15 @@ final class ViewportInput {
 
   /// Clic sin arrastre en colocacion continua: fija una copia de la guia.
   void _stampAt(Offset position) {
+    if (adding.value) {
+      // Con mouse un clic fija el grupo; con un dedo el toque lo mueve y
+      // el boton Colocar lo fija.
+      _grabDelta = vm.Vector2.zero();
+      _lift = 0;
+      _dragAt(position);
+      if (!_touch) confirmAdding();
+      return;
+    }
     if (_controller.drag == null) {
       _controller.beginSpawn(quarterTurns: _stampTurns, silent: true);
     }
@@ -426,7 +475,7 @@ final class ViewportInput {
 
   /// Deshacer no corre con una pieza en el aire: se quita la guia antes.
   void _withoutGuide(VoidCallback action) {
-    if (_mode != _Mode.idle) return;
+    if (_mode != _Mode.idle || adding.value) return;
     _controller.cancelDrag();
     action();
     _hoverAt(_lastAt);

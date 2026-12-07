@@ -29,6 +29,7 @@ final class TouchActions extends StatelessWidget {
             controller,
             input.selection,
             input.stamping,
+            input.adding,
             input.touchMode,
           ]),
           builder: (context, _) {
@@ -37,6 +38,7 @@ final class TouchActions extends StatelessWidget {
                 input.selection.value != null || controller.drag != null;
             final showContext = input.touchMode.value && hasTarget;
             final showDone = input.touchMode.value && input.stamping.value;
+            final adding = input.adding.value;
             return Row(children: [
               _RoundButton(
                 icon: LucideIcons.undo2,
@@ -50,11 +52,31 @@ final class TouchActions extends StatelessWidget {
                 onPressed: controller.canRedo && idle ? input.redo : null,
               ),
               const Spacer(),
+              if (adding) ...[
+                _RoundButton(
+                  icon: LucideIcons.x,
+                  label: 'Cancelar',
+                  onPressed: input.stopStamping,
+                ),
+                const SizedBox(width: 8),
+                _RoundButton(
+                  icon: LucideIcons.rotateCw,
+                  label: 'Rotar',
+                  onPressed: input.rotateCurrent,
+                ),
+                const SizedBox(width: 8),
+                _DoneButton(
+                  label: 'Colocar',
+                  onPressed: controller.drag?.placement.isValid ?? false
+                      ? input.confirmAdding
+                      : null,
+                ),
+              ],
               if (showDone) ...[
                 _DoneButton(onPressed: input.stopStamping),
                 const SizedBox(width: 8),
               ],
-              if (showContext) ...[
+              if (showContext && !adding) ...[
                 _RoundButton(
                   icon: LucideIcons.rotateCw,
                   label: 'Rotar',
@@ -109,9 +131,10 @@ final class _RoundButton extends StatelessWidget {
 }
 
 final class _DoneButton extends StatelessWidget {
-  const _DoneButton({required this.onPressed});
+  const _DoneButton({required this.onPressed, this.label = 'Listo'});
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final String label;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -126,7 +149,7 @@ final class _DoneButton extends StatelessWidget {
           height: _size,
           leading: const Icon(LucideIcons.check, size: 18),
           onPressed: onPressed,
-          child: const Text('Listo'),
+          child: Text(label),
         ),
       );
 }
@@ -147,6 +170,7 @@ final class CompactBar extends StatefulWidget {
     required this.onExport,
     required this.onExample,
     this.onImportLdraw,
+    this.onAddBuild,
     this.onBaseSize,
   });
 
@@ -161,6 +185,7 @@ final class CompactBar extends StatefulWidget {
   final VoidCallback onExport;
   final ValueChanged<ExampleModel> onExample;
   final VoidCallback? onImportLdraw;
+  final VoidCallback? onAddBuild;
   final ValueChanged<int>? onBaseSize;
 
   @override
@@ -192,6 +217,7 @@ final class _CompactBarState extends State<CompactBar> {
             onExport: widget.onExport,
             onExample: widget.onExample,
             onImportLdraw: widget.onImportLdraw,
+            onAddBuild: widget.onAddBuild,
             onBaseSize: widget.onBaseSize,
             onDone: () {},
             size: 48,

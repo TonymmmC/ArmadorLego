@@ -342,22 +342,27 @@ final class DragHint extends StatelessWidget {
     super.key,
     required this.controller,
     required this.stamping,
+    required this.adding,
     this.touch = false,
   });
 
   final AssemblyController controller;
   final ValueListenable<bool> stamping;
+
+  /// Una construccion agregada espera lugar.
+  final ValueListenable<bool> adding;
   final bool touch;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([controller, stamping]),
+        listenable: Listenable.merge([controller, stamping, adding]),
         builder: (context, _) {
           final theme = ShadTheme.of(context);
           final scheme = theme.colorScheme;
           final drag = controller.drag;
           final isStamping = stamping.value;
-          final visible = isStamping || (drag != null && drag.isVisible);
+          final isAdding = adding.value;
+          final visible = isStamping || isAdding || (drag != null && drag.isVisible);
           final valid = drag?.placement.isValid ?? true;
           return AnimatedOpacity(
             opacity: visible ? 1 : 0,
@@ -380,6 +385,10 @@ final class DragHint extends StatelessWidget {
               child: Text(
                 !valid
                     ? 'No encaja aqui'
+                    : isAdding
+                        ? (touch
+                            ? 'Tocar mueve  ·  Colocar fija'
+                            : 'Clic coloca  ·  R rota  ·  Esc cancela')
                     : touch
                         ? (isStamping
                             ? 'Tocar coloca'

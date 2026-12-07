@@ -187,6 +187,37 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     }
   }
 
+  /// Agrega una construccion guardada (JSON o LDraw) sin tocar lo que ya hay:
+  /// queda en el aire para ubicarla en un lugar libre y confirmar.
+  Future<void> _addBuild() async {
+    final text = await pickTextFile(accept: '.json,.ldr,.mpd,.dat,.txt');
+    if (text == null || !mounted) return;
+    _input.stopStamping();
+    try {
+      final result = _controller.beginAddBuild(text);
+      switch (result.status) {
+        case AddBuildStatus.ready:
+          _input.beginAdding();
+          if (result.skipped > 0) {
+            ShadToaster.of(context).show(ShadToast(
+              title: Text('${result.skipped} piezas omitidas'),
+              description: const Text('Fuera de la cuadricula'),
+              alignment: Alignment.topCenter,
+            ));
+          }
+        case AddBuildStatus.empty:
+          _toast('No se pudo agregar', 'Sin piezas');
+        case AddBuildStatus.tooBig:
+          _toast('No cabe en la base',
+              '${result.widthStuds}×${result.depthStuds} studs; la base es ${_controller.baseSize}×${_controller.baseSize}');
+      }
+    } on BuildFormatException catch (error) {
+      _toast('No se pudo agregar', error.message);
+    } on LdrawFormatException catch (error) {
+      _toast('No se pudo agregar', error.message);
+    }
+  }
+
   void _newBuild() {
     _input.stopStamping();
     _controller.clearAll();
@@ -278,6 +309,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           onExport: _exportFile,
           onExample: _loadExample,
           onImportLdraw: _importLdraw,
+          onAddBuild: _addBuild,
           onBaseSize: _setBaseSize,
         ),
       ),
@@ -318,6 +350,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             child: DragHint(
               controller: _controller,
               stamping: _input.stamping,
+              adding: _input.adding,
               touch: true,
             ),
           ),
@@ -381,6 +414,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onExport: _exportFile,
             onExample: _loadExample,
             onImportLdraw: _importLdraw,
+            onAddBuild: _addBuild,
             onBaseSize: _setBaseSize,
             onToggleHelp: () => setState(() => _showHelp = !_showHelp),
           ),
@@ -410,7 +444,11 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           right: 0,
           bottom: 20,
           child: IgnorePointer(
-            child: Center(child: DragHint(controller: _controller, stamping: _input.stamping)),
+            child: Center(
+                child: DragHint(
+                    controller: _controller,
+                    stamping: _input.stamping,
+                    adding: _input.adding)),
           ),
         ),
       ];

@@ -83,7 +83,7 @@ final class _PartsSheetState extends State<PartsSheet> {
                   open ? _openHeader() : _closedHeader(),
                   if (open) ...[
                     _line(context),
-                    SizedBox(height: 112, child: _partsList()),
+                    SizedBox(height: 132, child: _partsList()),
                     _line(context),
                     SizedBox(height: 52, child: _colorsList()),
                   ],
@@ -196,7 +196,7 @@ final class _PartsSheetState extends State<PartsSheet> {
         selected: widget.controller.selectedType == types[index],
         input: widget.input,
         width: 104,
-        height: 132,
+        height: 120,
         iconSize: const Size(84, 63),
       ),
     );

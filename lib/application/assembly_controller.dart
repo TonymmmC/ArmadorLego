@@ -14,6 +14,31 @@ import '../domain/placement_solver.dart';
 /// Hechos que la UI puede querer comunicar (sonido, vibracion, analitica).
 enum AssemblyEvent { picked, placed, rejected, rotated, removed, undone, redone }
 
+/// Resultado de preparar una construccion para agregarla a la escena.
+enum AddBuildStatus { ready, empty, tooBig }
+
+final class AddBuildResult {
+  const AddBuildResult(
+    this.status, {
+    this.bricks = 0,
+    this.skipped = 0,
+    this.widthStuds = 0,
+    this.depthStuds = 0,
+  });
+
+  final AddBuildStatus status;
+
+  /// Piezas listas para colocar.
+  final int bricks;
+
+  /// Piezas del archivo que no van en la cuadricula y no se agregan.
+  final int skipped;
+
+  /// Huella de la construccion, en studs.
+  final int widthStuds;
+  final int depthStuds;
+}
+
 /// Arrastre en curso. La construccion no cambia hasta soltar.
 final class DragSession {
   DragSession({required this.group, required this.isSpawn})
@@ -133,6 +158,97 @@ final class AssemblyController extends ChangeNotifier {
       drag.group = drag.placement.group;
       drag.isVisible = true;
     });
+  }
+
+  /// Prepara la construccion del texto (JSON guardado, `.ldr` o `.mpd`) como
+  /// un grupo en el aire. Nada cambia hasta [confirmAdd]; el grupo se mueve
+  /// con [dragTo] y se gira con [rotateDrag], igual que una pieza.
+  ///
+  /// Lanza [BuildFormatException] o [LdrawFormatException] si el texto no es
+  /// valido. Si la huella no cabe en la placa actual devuelve `tooBig` y la
+  /// escena queda intacta.
+  AddBuildResult beginAddBuild(String source) {
+    final List<PlacedBrick> loaded;
+    final int skipped;
+    if (source.trimLeft().startsWith('{')) {
+      final size = BuildCodec.readBaseSize(source);
+      loaded = BuildCodec.decode(source, baseplate: BasePlates.box(size));
+      skipped = BuildCodec.readFixed(source).length;
+    } else {
+      final result = LdrawImporter.import(source);
+      loaded = result.bricks;
+      skipped = result.fixed.length;
+    }
+    if (loaded.isEmpty) {
+      return AddBuildResult(AddBuildStatus.empty, skipped: skipped);
+    }
+    var minX = loaded.first.bounds.min.x, maxX = loaded.first.bounds.max.x;
+    var minZ = loaded.first.bounds.min.z, maxZ = loaded.first.bounds.max.z;
+    for (final brick in loaded) {
+      final box = brick.bounds;
+      if (box.min.x < minX) minX = box.min.x;
+      if (box.max.x > maxX) maxX = box.max.x;
+      if (box.min.z < minZ) minZ = box.min.z;
+      if (box.max.z > maxZ) maxZ = box.max.z;
+    }
+    final width = ((maxX - minX) / 2).ceil();
+    final depth = ((maxZ - minZ) / 2).ceil();
+    if (width > _baseSize || depth > _baseSize) {
+      return AddBuildResult(AddBuildStatus.tooBig,
+          bricks: loaded.length,
+          skipped: skipped,
+          widthStuds: width,
+          depthStuds: depth);
+    }
+    final lowest =
+        loaded.map((b) => b.origin.y).reduce((a, b) => a < b ? a : b);
+    final fresh = [
+      for (final brick in loaded)
+        PlacedBrick(
+          id: assembly.allocateId(),
+          type: brick.type,
+          color: brick.color,
+          origin: GridPos(brick.origin.x, brick.origin.y - lowest, brick.origin.z),
+          quarterTurns: brick.quarterTurns,
+        ),
+    ];
+    // El ancla es la pieza del nivel mas bajo mas cercana al centro del
+    // grupo: el cursor lo sostiene por el medio.
+    final cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+    final base = fresh.where((b) => b.origin.y == 0);
+    final anchor = base.reduce((a, b) {
+      double d(PlacedBrick k) =>
+          ((k.bounds.min.x + k.bounds.max.x) / 2 - cx).abs() +
+          ((k.bounds.min.z + k.bounds.max.z) / 2 - cz).abs();
+      return d(a) <= d(b) ? a : b;
+    });
+    _hovered = null;
+    _update(() => _drag = DragSession(
+          group: DragGroup(anchorId: anchor.id, members: fresh),
+          isSpawn: true,
+        ));
+    return AddBuildResult(AddBuildStatus.ready,
+        bricks: fresh.length,
+        skipped: skipped,
+        widthStuds: width,
+        depthStuds: depth);
+  }
+
+  /// Fija el grupo preparado con [beginAddBuild] si su lugar es valido. Una
+  /// sola edicion: deshacer quita todo lo agregado. Si no es valido, el
+  /// grupo sigue en el aire y devuelve false.
+  bool confirmAdd() {
+    final drag = _drag;
+    if (drag == null || !drag.isSpawn) return false;
+    if (!drag.isVisible || !drag.placement.isValid) {
+      _emit(AssemblyEvent.rejected);
+      return false;
+    }
+    _drag = null;
+    _commit(BuildEdit(added: drag.placement.group.members));
+    _emit(AssemblyEvent.placed);
+    notifyListeners();
+    return true;
   }
 
   void rotateDrag() {

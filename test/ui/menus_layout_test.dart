@@ -15,12 +15,13 @@ void main() {
   var newCalls = 0;
   var imports = 0;
   var exports = 0;
+  var adds = 0;
   ExampleModel? example;
 
   setUp(() {
     controller = AssemblyController();
     sound = ValueNotifier(true);
-    newCalls = imports = exports = 0;
+    newCalls = imports = exports = adds = 0;
     example = null;
   });
 
@@ -59,6 +60,7 @@ void main() {
               },
               onImport: () => imports++,
               onExport: () => exports++,
+              onAddBuild: () => adds++,
               onExample: (model) => example = model,
             ),
           ),
@@ -106,6 +108,20 @@ void main() {
         await tester.tap(find.text('Exportar'));
         await tester.pumpAndSettle();
         expect(exports, 1);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('Archivo ofrece Agregar construccion dentro de pantalla',
+          (tester) async {
+        await pumpCompact(tester, size);
+        await tester.tap(find.byIcon(LucideIcons.folderOpen));
+        await tester.pumpAndSettle();
+        final rect = tester.getRect(find.text('Agregar construcción'));
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+        await tester.tap(find.text('Agregar construcción'));
+        await tester.pumpAndSettle();
+        expect(adds, 1);
         expect(tester.takeException(), isNull);
       });
 

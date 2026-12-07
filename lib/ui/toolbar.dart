@@ -21,6 +21,7 @@ final class Toolbar extends StatelessWidget {
     required this.onExport,
     required this.onExample,
     this.onImportLdraw,
+    this.onAddBuild,
     this.onBaseSize,
   });
 
@@ -38,6 +39,7 @@ final class Toolbar extends StatelessWidget {
   final VoidCallback onExport;
   final ValueChanged<ExampleModel> onExample;
   final VoidCallback? onImportLdraw;
+  final VoidCallback? onAddBuild;
   final ValueChanged<int>? onBaseSize;
 
   @override
@@ -55,6 +57,7 @@ final class Toolbar extends StatelessWidget {
                 onExport: onExport,
                 onExample: onExample,
                 onImportLdraw: onImportLdraw,
+                onAddBuild: onAddBuild,
                 onBaseSize: onBaseSize,
                 onDone: onDone,
               ),
