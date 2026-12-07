@@ -12,6 +12,7 @@ import '../domain/catalog_extra.dart';
 import '../domain/ldraw_origins.dart';
 import '../domain/grid.dart';
 import '../domain/placed_brick.dart';
+import 'fixed_batches.dart';
 import 'instance_slots.dart';
 import 'part_library.dart';
 import 'render_governor.dart';
@@ -71,6 +72,8 @@ final class BrickScene implements ScenePicker {
   three.HemisphereLight? _hemi;
   BaseSpec? _builtBase;
   final List<three.Mesh> _fixedMeshes = [];
+  final List<_InstanceGroup> _fixedGroups = [];
+  three.Mesh? _fixedMerged;
 
   /// Todas las piezas se dibujan por grupos de (tipo, aspecto): una llamada
   /// de dibujo por grupo, sin importar cuantas piezas tenga. La malla de cada
@@ -529,6 +532,9 @@ final class BrickScene implements ScenePicker {
   }
 
   /// Piezas fuera de la cuadricula: se redibujan solo si cambiaron.
+  ///
+  /// Se dibujan por lotes (ver [FixedBatches]): grupos instanciados por tipo,
+  /// una malla fundida con las piezas poco repetidas y los vidrios al final.
   void _syncFixed() {
     final assembly = _controller.assembly;
     if (assembly.fixedVersion == _fixedVersion) return;
@@ -539,54 +545,153 @@ final class BrickScene implements ScenePicker {
     _requestParts(needed);
     if (needed.any((t) => !_parts.has(t.id))) return;
     _fixedVersion = assembly.fixedVersion;
+    _clearFixed();
+    final batches = FixedBatches.plan(assembly.fixed);
+    for (final list in batches.instanced.values) {
+      _addFixedGroup(list, glass: false);
+    }
+    if (batches.merged.isNotEmpty) _addFixedMerged(batches.merged);
+    for (final piece in batches.boxes) {
+      final mesh = _fixedBox(piece);
+      _fixedMeshes.add(mesh);
+      _scene.add(mesh);
+    }
+    for (final list in batches.glass.values) {
+      _addFixedGroup(list, glass: true);
+    }
+    governor.markScene();
+  }
+
+  void _clearFixed() {
     for (final mesh in _fixedMeshes) {
       mesh.removeFromParent();
     }
     _fixedMeshes.clear();
-    for (final piece in assembly.fixed) {
-      final mesh = _fixedMesh(piece);
-      _fixedMeshes.add(mesh);
-      _scene.add(mesh);
+    for (final group in _fixedGroups) {
+      group.dispose();
     }
+    _fixedGroups.clear();
+    final merged = _fixedMerged;
+    if (merged != null) {
+      merged.removeFromParent();
+      merged.geometry?.dispose();
+      _fixedMerged = null;
+    }
+  }
+
+  /// Un grupo instanciado con las piezas fijas de un mismo tipo.
+  void _addFixedGroup(List<FixedPiece> pieces, {required bool glass}) {
+    final group = _InstanceGroup(_scene, _parts.geometryOf(pieces.first.type!),
+        _groupMaterial(glass, BrickLook.normal), BrickLook.normal,
+        glass: glass)
+      ..ensure(pieces.length);
+    final matrix = three.Matrix4();
+    for (var i = 0; i < pieces.length; i++) {
+      final m = _fixedPose(pieces[i]);
+      matrix.setValues(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8],
+          m[9], m[10], m[11], 0, 0, 0, 1);
+      group.write(i, matrix, pieces[i].color.rgb);
+    }
+    group.count = pieces.length;
+    _fixedGroups.add(group);
+  }
+
+  /// Una sola malla con todas las piezas dadas, ya en su pose y con el color
+  /// por vertice: una llamada de dibujo sin importar cuantas piezas sean.
+  void _addFixedMerged(List<FixedPiece> pieces) {
+    var vertices = 0;
+    for (final piece in pieces) {
+      final g = _parts.geometryOf(piece.type!);
+      final position = g.getAttributeFromString('position');
+      vertices += (g.index?.count ?? position.count) as int;
+    }
+    final positions = Float32List(vertices * 3);
+    final normals = Float32List(vertices * 3);
+    final colors = Float32List(vertices * 3);
+    var at = 0;
+    for (final piece in pieces) {
+      final g = _parts.geometryOf(piece.type!);
+      final pos = g.getAttributeFromString('position');
+      final nor = g.getAttributeFromString('normal');
+      final index = g.index;
+      final count = (index?.count ?? pos.count) as int;
+      final m = _fixedPose(piece);
+      final (r, gr, b) = PlasticMaterials.linearComponents(piece.color.rgb);
+      for (var k = 0; k < count; k++) {
+        final v = index == null ? k : index.getX(k)!.toInt();
+        final x = pos.getX(v).toDouble();
+        final y = pos.getY(v).toDouble();
+        final z = pos.getZ(v).toDouble();
+        positions[at * 3] = m[0] * x + m[1] * y + m[2] * z + m[3];
+        positions[at * 3 + 1] = m[4] * x + m[5] * y + m[6] * z + m[7];
+        positions[at * 3 + 2] = m[8] * x + m[9] * y + m[10] * z + m[11];
+        if (nor != null) {
+          final nx = nor.getX(v).toDouble();
+          final ny = nor.getY(v).toDouble();
+          final nz = nor.getZ(v).toDouble();
+          normals[at * 3] = m[0] * nx + m[1] * ny + m[2] * nz;
+          normals[at * 3 + 1] = m[4] * nx + m[5] * ny + m[6] * nz;
+          normals[at * 3 + 2] = m[8] * nx + m[9] * ny + m[10] * nz;
+        }
+        colors[at * 3] = r;
+        colors[at * 3 + 1] = gr;
+        colors[at * 3 + 2] = b;
+        at++;
+      }
+    }
+    final geometry = three.BufferGeometry()
+      ..setAttributeFromString(
+          'position', three.Float32BufferAttribute.fromList(positions, 3))
+      ..setAttributeFromString(
+          'normal', three.Float32BufferAttribute.fromList(normals, 3))
+      ..setAttributeFromString(
+          'color', three.Float32BufferAttribute.fromList(colors, 3));
+    final mesh = three.Mesh(geometry, _materials.vertexColored())
+      ..matrixAutoUpdate = false
+      ..castShadow = true
+      ..receiveShadow = true
+      ..frustumCulled = false;
+    _fixedMerged = mesh;
+    _scene.add(mesh);
+  }
+
+  /// Origen de la malla de la pieza en coordenadas LDraw de la pieza.
+  (double, double, double) _fixedOrigin(FixedPiece piece) {
+    final type = piece.type;
+    if (type == null) return piece.boxCenter;
+    final o = ldrawOrigins[type.id] ?? ldrawOriginsExtra[type.id];
+    final bottom = o?.$3 ?? type.heightPlates * 8.0;
+    return type.meshAtOrigin
+        ? (0, bottom, 0)
+        : (o?.$1 ?? 0, bottom, o?.$2 ?? 0);
   }
 
   /// Pose LDraw (LDU, y abajo) a mundo (studs, y arriba): el mundo es el
   /// LDraw girado 180 grados sobre x, igual que las mallas convertidas.
-  three.Mesh _fixedMesh(FixedPiece piece) {
-    final type = piece.type;
-    final three.BufferGeometry geometry;
-    // Origen de la malla en coordenadas LDraw de la pieza.
-    final double ox, oy, oz;
-    if (type != null) {
-      final o = ldrawOrigins[type.id] ?? ldrawOriginsExtra[type.id];
-      final bottom = o?.$3 ?? type.heightPlates * 8.0;
-      ox = type.meshAtOrigin ? 0 : (o?.$1 ?? 0);
-      oz = type.meshAtOrigin ? 0 : (o?.$2 ?? 0);
-      oy = bottom;
-      geometry = _parts.geometryOf(type);
-    } else {
-      final (w, h, d) = piece.boxSize!;
-      (ox, oy, oz) = piece.boxCenter;
-      geometry = three.BoxGeometry(w / 20, h / 20, d / 20);
-    }
+  /// Devuelve la matriz 3x4 por filas: S * M * S.
+  List<double> _fixedPose(FixedPiece piece) {
+    final (ox, oy, oz) = _fixedOrigin(piece);
     final m = piece.pose;
     // M * o
     final mox = m[3] * ox + m[4] * oy + m[5] * oz;
     final moy = m[6] * ox + m[7] * oy + m[8] * oz;
     final moz = m[9] * ox + m[10] * oy + m[11] * oz;
-    final tx = (m[0] + mox) / 20;
-    final ty = -(m[1] + moy) / 20;
-    final tz = -(m[2] + moz) / 20;
-    // S * M * S
-    final mesh = three.Mesh(
-        geometry, _materials.of(piece.color.rgb, BrickLook.normal));
+    return [
+      m[3], -m[4], -m[5], (m[0] + mox) / 20,
+      -m[6], m[7], m[8], -(m[1] + moy) / 20,
+      -m[9], m[10], m[11], -(m[2] + moz) / 20,
+    ];
+  }
+
+  /// Caja gris de una pieza que no esta en el catalogo.
+  three.Mesh _fixedBox(FixedPiece piece) {
+    final (w, h, d) = piece.boxSize!;
+    final m = _fixedPose(piece);
+    final mesh = three.Mesh(three.BoxGeometry(w / 20, h / 20, d / 20),
+        _materials.of(piece.color.rgb, BrickLook.normal));
     mesh.matrixAutoUpdate = false;
-    mesh.matrix.setValues(
-      m[3], -m[4], -m[5], tx,
-      -m[6], m[7], m[8], ty,
-      -m[9], m[10], m[11], tz,
-      0, 0, 0, 1,
-    );
+    mesh.matrix.setValues(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7],
+        m[8], m[9], m[10], m[11], 0, 0, 0, 1);
     mesh
       ..castShadow = true
       ..receiveShadow = true;

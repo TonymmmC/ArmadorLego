@@ -106,6 +106,7 @@ final class PlasticMaterials {
 
   final Map<(int, BrickLook), three.Material> _cache = {};
   final Map<BrickLook, three.Material> _glass = {};
+  three.Material? _vertexColored;
   bool _simple = false;
 
   bool get simple => _simple;
@@ -115,6 +116,7 @@ final class PlasticMaterials {
     _simple = value;
     _cache.clear();
     _glass.clear();
+    _vertexColored = null;
   }
 
   /// Material de los vidrios: blanco, con opacidad parcial y sin escribir
@@ -138,6 +140,16 @@ final class PlasticMaterials {
       'specular': _linear(0x6A6A6A),
     });
   }
+
+  /// Material blanco que toma el color de cada vertice: para fundir muchas
+  /// piezas de colores distintos en una sola malla.
+  three.Material vertexColored() => _vertexColored ??= _simple
+      ? three.MeshLambertMaterial.fromMap({'vertexColors': true})
+      : three.MeshPhongMaterial.fromMap({
+          'vertexColors': true,
+          'shininess': 55.0,
+          'specular': _linear(0x4A4A4A),
+        });
 
   three.Material of(int rgb, BrickLook look) =>
       _cache.putIfAbsent((rgb, look), () => _create(rgb, look));
