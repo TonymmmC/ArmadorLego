@@ -12,6 +12,7 @@ import '../domain/catalog_extra.dart';
 import '../domain/ldraw_origins.dart';
 import '../domain/grid.dart';
 import '../domain/placed_brick.dart';
+import 'base_ground.dart';
 import 'fixed_batches.dart';
 import 'instance_slots.dart';
 import 'part_library.dart';
@@ -146,24 +147,19 @@ final class BrickScene implements ScenePicker {
     sync();
   }
 
-  /// Con mallas livianas la placa base es un plano con los studs dibujados
-  /// en una textura: ahorra decenas de miles de triangulos.
-  bool get _flatBaseplate => governor.lightGeometry;
+  GroundStyle get _groundStyle => BaseGround.styleFor(
+      _controller.base.width, _controller.base.depth,
+      light: governor.lightGeometry);
 
-  /// La placa con studs en relieve solo existe cuadrada de 32 o 48; el resto
-  /// de las medidas usa el plano con studs pintados.
-  bool get _realBaseplate {
-    final base = _controller.base;
-    return !_flatBaseplate &&
-        base.width == base.depth &&
-        (base.width == 32 || base.width == 48);
-  }
+  /// La placa con studs en relieve solo existe cuadrada de 32 o 48. Las demas
+  /// medidas llevan studs instanciados; en calidad Baja, studs pintados.
+  bool get _realBaseplate => _groundStyle == GroundStyle.plates;
 
   three.Material? _flatGround;
 
   /// Material del suelo: verde liso, o con studs pintados en la version plana.
   three.Material _groundMaterial() {
-    if (_realBaseplate) {
+    if (_groundStyle != GroundStyle.painted) {
       return _materials.of(_controller.base.color.rgb, BrickLook.normal);
     }
     return _flatGround ??= _buildFlatGround();
@@ -698,6 +694,7 @@ final class BrickScene implements ScenePicker {
   void _buildBaseplate() {
     for (final plate in _baseplate) {
       plate.removeFromParent();
+      if (plate is three.InstancedMesh) plate.dispose();
     }
     _baseplate.clear();
     final spec = _controller.base;
@@ -711,6 +708,7 @@ final class BrickScene implements ScenePicker {
       plate.receiveShadow = true;
       _baseplate.add(plate);
       _scene.add(plate);
+      if (_groundStyle == GroundStyle.studs) _addReliefStuds(spec);
       _builtBase = spec;
       _fitShadowCamera(size);
       return;
@@ -741,6 +739,33 @@ final class BrickScene implements ScenePicker {
     _scene.add(underside);
     _builtBase = spec;
     _fitShadowCamera(size);
+  }
+
+  /// Un solo grupo instanciado con un stud por cada stud del piso: una
+  /// llamada de dibujo sea cual sea la medida de la base.
+  three.BufferGeometry? _studGeometry;
+
+  void _addReliefStuds(BaseSpec spec) {
+    final centers = BaseGround.studCenters(spec.width, spec.depth);
+    final count = centers.length ~/ 2;
+    final studs = three.InstancedMesh(
+        _studGeometry ??=
+            three.CylinderGeometry(0.3, 0.3, LegoUnits.studHeight, 8),
+        _materials.of(spec.color.rgb, BrickLook.normal),
+        count)
+      ..frustumCulled = false
+      ..matrixAutoUpdate = false
+      ..receiveShadow = true;
+    final matrix = three.Matrix4();
+    for (var i = 0; i < count; i++) {
+      matrix.identity();
+      matrix.setPosition(
+          centers[i * 2], LegoUnits.studHeight / 2, centers[i * 2 + 1]);
+      studs.setMatrixAt(i, matrix);
+    }
+    studs.instanceMatrix!.needsUpdate = true;
+    _baseplate.add(studs);
+    _scene.add(studs);
   }
 
   void _fitShadowCamera(int size) {
