@@ -405,6 +405,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
                   color: const Color(0xCC000000),
                   child: Text(text ?? 'FPS ...',
                       style: const TextStyle(
+                          decoration: TextDecoration.none,
                           color: Color(0xFFFFFFFF),
                           fontSize: 12,
                           fontFamily: 'monospace')),

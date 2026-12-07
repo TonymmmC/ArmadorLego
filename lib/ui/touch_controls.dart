@@ -191,11 +191,10 @@ final class _CountChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Text(
           label,
-          style: TextStyle(
-            color: scheme.primaryForeground,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
+          style: ShadTheme.of(context).textTheme.small.copyWith(
+                color: scheme.primaryForeground,
+                fontWeight: FontWeight.w600,
+              ),
         ),
       ),
     );
