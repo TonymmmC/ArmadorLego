@@ -16,6 +16,7 @@ enum BrickCategory {
   walls('Paredes y arcos'),
   garden('Cercas y señales'),
   special('Especiales'),
+  articulations('Articulaciones'),
   nature('Naturaleza'),
   city('Ciudad'),
   vehicles('Vehículos'),
@@ -44,6 +45,7 @@ final class BrickType {
     this.meshAtOrigin = false,
     this.rolls = false,
     this.sideStuds = const [],
+    this.freeform = false,
   });
 
   final String id;
@@ -78,6 +80,10 @@ final class BrickType {
 
   /// Studs en las caras laterales (piezas SNOT), medidos sobre la malla.
   final List<SideStud> sideStuds;
+
+  /// Su caja no mide studs enteros (rotulas, bisagras, brazos). Al importar un
+  /// modelo LDraw queda como pieza fija, en su posicion exacta.
+  final bool freeform;
 
   String get meshAsset => 'assets/parts/$id.glb';
 
@@ -277,6 +283,11 @@ abstract final class BrickPalette {
   static const darkTan = BrickColor(28, 'Tostado oscuro', 0x958A73);
   static const darkBlue = BrickColor(272, 'Azul oscuro', 0x19325A);
   static const darkOrange = BrickColor(484, 'Naranja oscuro', 0xA95500);
+  static const brightGreen = BrickColor(10, 'Verde brillante', 0x58AB41);
+  static const sandGreen = BrickColor(378, 'Verde arena', 0x708E7C);
+  static const yellowishGreen = BrickColor(326, 'Verde amarillento', 0xE2F99A);
+  static const lightYellow = BrickColor(226, 'Amarillo claro', 0xFFEC6C);
+  static const gold = BrickColor(297, 'Dorado', 0xAA7F2E);
 
   // Transparentes LDraw (LDConfig.ldr).
   static const transClear =
@@ -306,6 +317,7 @@ abstract final class BrickPalette {
     mediumBlue, blue, brightPink, magenta, reddishBrown, tan,
     white, grey, darkGrey, black,
     darkRed, darkTan, darkBlue, darkOrange,
+    brightGreen, sandGreen, yellowishGreen, lightYellow, gold,
   ];
 
   /// Opacos y transparentes.

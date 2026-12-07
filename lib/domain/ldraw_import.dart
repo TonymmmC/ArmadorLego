@@ -194,6 +194,12 @@ abstract final class LdrawImporter {
     '3245b': '3245a',
     '3245c': '3245a',
     '3829': '3829c01',
+    '3023b': '3023',
+    '3660b': '3660',
+    '4032a': '4032',
+    '3942c': '3942',
+    '4865b': '4865a',
+    '98138p0y': '98138',
   };
 
   static const double _gridTolerance = 0.08;
@@ -387,7 +393,7 @@ final class _Resolved {
   PlacedBrick? toBrick(int id) {
     final t = type;
     final turns = _turns;
-    if (t == null || turns == null) return null;
+    if (t == null || t.freeform || turns == null) return null;
     final (cx, cz, yb) = _origin;
     final worldX = pose[0] + _a * cx + _c * cz;
     // LDraw z crece hacia el observador; el mundo de la app usa -z.
