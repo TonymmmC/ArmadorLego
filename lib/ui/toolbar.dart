@@ -190,7 +190,7 @@ final class _BaseButtonState extends State<_BaseButton> {
         child: ShadPopover(
           controller: _menu,
           popover: (context) => SizedBox(
-            width: 240,
+            width: 264,
             child: BaseMenu(
               controller: widget.controller,
               touch: false,

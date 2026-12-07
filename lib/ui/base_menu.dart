@@ -4,6 +4,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../application/assembly_controller.dart';
 import '../domain/assembly.dart';
 import '../domain/brick_catalog.dart';
+import 'color_dot.dart';
 import 'ui_scale.dart';
 
 /// Lado desde el que una base pesa en celulares.
@@ -58,14 +59,11 @@ final class BaseMenu extends StatelessWidget {
               if (heavy) const _HeavyFlag(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final color in BrickPalette.all)
-                    _Swatch(
-                      color: color,
-                      selected: color.ldrawCode == base.color.ldrawCode,
-                      onTap: () => controller.setBaseColor(color),
-                    ),
-                ]),
+                child: ColorGrid(
+                  colors: BrickPalette.all,
+                  selected: base.color,
+                  onPick: controller.setBaseColor,
+                ),
               ),
             ],
           );
@@ -149,42 +147,6 @@ final class _HeavyFlag extends StatelessWidget {
             style: theme.textTheme.small.copyWith(
                 fontSize: 12, color: theme.colorScheme.destructive)),
       ]),
-    );
-  }
-}
-
-final class _Swatch extends StatelessWidget {
-  const _Swatch(
-      {required this.color, required this.selected, required this.onTap});
-
-  final BrickColor color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = ShadTheme.of(context).colorScheme;
-    final side = UiScale.target(context, 28);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: color.name,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: side,
-          height: side,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Color(color.argb),
-            border: Border.all(
-              color: selected ? scheme.foreground : const Color(0x33000000),
-              width: selected ? 2 : 1,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -432,32 +432,15 @@ final class _Swatch extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = ShadTheme.of(context).colorScheme;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: SizedBox(
-        width: UiScale.target(context, _tap),
-        height: UiScale.target(context, 52),
-        child: Center(
-          child: Container(
-            width: 32,
-            height: 32,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: selected ? scheme.foreground : const Color(0x00000000),
-                width: 1.5,
-              ),
-            ),
-            child: ColorDot(color: color),
-          ),
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: UiScale.target(context, _tap),
+          height: UiScale.target(context, 52),
+          child: Center(child: ColorChoice(color, selected: selected)),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// Aviso de quitar sobre la barra mientras se arrastra una pieza de la escena.

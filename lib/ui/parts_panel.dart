@@ -475,7 +475,7 @@ final class _ColorSection extends StatelessWidget {
                       onTap: () => input.pickColor(color),
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
-                        child: _Swatch(color, selected: current == color),
+                        child: ColorChoice(color, selected: current == color),
                       ),
                     ),
                   ),
@@ -496,7 +496,7 @@ final class _ColorSection extends StatelessWidget {
                       onTap: () => input.pickColor(color),
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
-                        child: _Swatch(color, selected: current == color),
+                        child: ColorChoice(color, selected: current == color),
                       ),
                     ),
                   ),
@@ -504,32 +504,6 @@ final class _ColorSection extends StatelessWidget {
             ),
           ],
         ),
-    );
-  }
-}
-
-final class _Swatch extends StatelessWidget {
-  const _Swatch(this.color, {required this.selected});
-
-  final BrickColor color;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = ShadTheme.of(context).colorScheme;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      width: 26,
-      height: 26,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: selected ? scheme.foreground : const Color(0x00000000),
-          width: 1.5,
-        ),
-      ),
-      child: ColorDot(color: color),
     );
   }
 }
