@@ -21,6 +21,10 @@ abstract final class BaseGround {
     return GroundStyle.studs;
   }
 
+  /// La base se dibuja solo con el ojo sobre el piso: desde abajo taparia
+  /// la construccion.
+  static bool visibleFrom(double eyeY) => eyeY >= 0;
+
   /// Centros de los studs del piso, como pares x, z, centrado en el origen.
   static List<double> studCenters(int width, int depth) {
     final out = List<double>.filled(width * depth * 2, 0);

@@ -37,4 +37,11 @@ void main() {
       expect(seen.length, w * d);
     }
   });
+
+  test('con el ojo bajo el piso la base no se dibuja', () {
+    expect(BaseGround.visibleFrom(5), isTrue);
+    expect(BaseGround.visibleFrom(0), isTrue);
+    expect(BaseGround.visibleFrom(-0.01), isFalse);
+    expect(BaseGround.visibleFrom(-40), isFalse);
+  });
 }

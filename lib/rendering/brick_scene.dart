@@ -443,6 +443,14 @@ final class BrickScene implements ScenePicker {
   vm.Vector3? _lastEye;
   vm.Vector3? _lastTarget;
 
+  /// Desde abajo la base se oculta: deja ver el fondo de la construccion.
+  void _showBaseplate() {
+    final visible = BaseGround.visibleFrom(_lastEye?.y ?? 1);
+    for (final plate in _baseplate) {
+      plate.visible = visible;
+    }
+  }
+
   void placeCamera(vm.Vector3 eye, vm.Vector3 target) {
     final last = _lastEye;
     final lastTarget = _lastTarget;
@@ -459,6 +467,7 @@ final class BrickScene implements ScenePicker {
     _camera.position.setValues(eye.x, eye.y, eye.z);
     _camera.lookAt(three.Vector3(target.x, target.y, target.z));
     _camera.updateMatrixWorld(true);
+    _showBaseplate();
   }
 
   @override
@@ -709,6 +718,7 @@ final class BrickScene implements ScenePicker {
       _baseplate.add(plate);
       _scene.add(plate);
       if (_groundStyle == GroundStyle.studs) _addReliefStuds(spec);
+      _showBaseplate();
       _builtBase = spec;
       _fitShadowCamera(size);
       return;
@@ -728,15 +738,7 @@ final class BrickScene implements ScenePicker {
         _scene.add(plate);
       }
     }
-    // Cara inferior simple: desde abajo la base se ve como una superficie
-    // opaca, sin depender de las caras traseras del modelo.
-    final underside = three.Mesh(
-        three.PlaneGeometry(spec.width.toDouble(), spec.depth.toDouble()),
-        material)
-      ..rotation.x = math.pi / 2
-      ..position.setValues(0, -0.2, 0);
-    _baseplate.add(underside);
-    _scene.add(underside);
+    _showBaseplate();
     _builtBase = spec;
     _fitShadowCamera(size);
   }
