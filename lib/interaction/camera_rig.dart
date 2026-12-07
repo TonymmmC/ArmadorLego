@@ -36,6 +36,19 @@ final class CameraRig {
   static const double maxTargetOffset = 60;
   static const double maxTargetHeight = 40;
 
+  /// Alcance de la vista tras `frame`: el zoom y el desplazamiento se miden
+  /// contra la distancia de encuadre, que ya depende del tamano de la base o
+  /// de la construccion. Sin encuadre rigen los limites fijos de arriba.
+  static const double zoomOutPerFrame = 2.2;
+  static const double panReachPerFrame = 0.6;
+  static const double minPanReach = 8;
+
+  /// Altura minima del ojo sobre el suelo: la camara nunca queda bajo el piso.
+  static const double minEyeHeight = 0.5;
+
+  Vector3? _frameCenter;
+  double? _frameDistance;
+
   double _goalYaw, _goalPitch, _goalDistance;
   final Vector3 _goalTarget;
   double _yaw, _pitch, _distance;
@@ -49,6 +62,7 @@ final class CameraRig {
   void orbit(double dxPixels, double dyPixels) {
     _goalYaw -= dxPixels * 0.006;
     _goalPitch = (_goalPitch + dyPixels * 0.005).clamp(minPitch, maxPitch);
+    _clampView();
   }
 
   /// Desplaza el objetivo en el plano de la pantalla, a escala de la vista.
@@ -60,7 +74,37 @@ final class CameraRig {
     _goalTarget
       ..addScaled(right, -dxPixels * worldPerPixel)
       ..addScaled(up, dyPixels * worldPerPixel);
+    _clampView();
+  }
+
+  /// Distancia maxima de zoom: la fija, o la del encuadre por un margen.
+  /// Es mayor que la distancia de `frame`, asi que nunca la recorta.
+  double get _zoomLimit {
+    final framed = _frameDistance;
+    if (framed == null) return maxDistance;
+    return framed * zoomOutPerFrame;
+  }
+
+  /// Se aplica tras cualquier movimiento: distancia, punto de giro dentro
+  /// de la base (o del modelo) con margen, y ojo sobre el suelo.
+  void _clampView() {
+    _goalDistance = _goalDistance.clamp(minDistance, _zoomLimit);
     _clampTarget();
+    final center = _frameCenter, framed = _frameDistance;
+    if (center != null && framed != null) {
+      final reach = math.max(minPanReach, framed * panReachPerFrame);
+      final dx = _goalTarget.x - center.x, dz = _goalTarget.z - center.z;
+      final far = math.sqrt(dx * dx + dz * dz);
+      if (far > reach) {
+        final k = reach / far;
+        _goalTarget
+          ..x = center.x + dx * k
+          ..z = center.z + dz * k;
+      }
+    }
+    final lowest = math.asin(
+        ((minEyeHeight - _goalTarget.y) / _goalDistance).clamp(-1.0, 1.0));
+    if (_goalPitch < lowest) _goalPitch = lowest;
   }
 
   void _clampTarget() {
@@ -73,20 +117,23 @@ final class CameraRig {
   /// Zoom hacia `anchor`: el punto bajo el cursor queda fijo en pantalla.
   void zoomAt(double scrollDelta, Vector3? anchor) {
     final factor = math.exp(scrollDelta * 0.0012);
-    final next = (_goalDistance * factor).clamp(minDistance, maxDistance);
+    final next = (_goalDistance * factor).clamp(minDistance, _zoomLimit);
     final applied = next / _goalDistance;
     if (anchor != null) {
       _goalTarget.setFrom(anchor + (_goalTarget - anchor) * applied);
     }
     _goalDistance = next;
-    _clampTarget();
+    _clampView();
   }
 
   /// Gira la vista alrededor del centro. Positivo: la escena gira en el
   /// sentido de las agujas del reloj, visto desde arriba.
   void twist(double radians) => _goalYaw += radians;
 
-  void focus(Vector3 point) => _goalTarget.setFrom(point);
+  void focus(Vector3 point) {
+    _goalTarget.setFrom(point);
+    _clampView();
+  }
 
   /// Encuadra una construccion: objetivo en `center` y distancia dentro de los limites.
   ///
@@ -94,6 +141,8 @@ final class CameraRig {
   /// vista: deja el modelo centrado en la zona que no tapan los paneles. El
   /// objetivo se acerca a la camara en horizontal, sin bajar de altura.
   void frame(Vector3 center, double distance, {double lift = 0}) {
+    _frameCenter = center.clone();
+    _frameDistance = distance.clamp(minDistance, maxDistance);
     _goalTarget.setFrom(center);
     _goalDistance = distance.clamp(minDistance, maxDistance);
     if (lift != 0) {
@@ -103,6 +152,7 @@ final class CameraRig {
         ..z += math.cos(_goalYaw) * amount;
       _clampTarget();
     }
+    _clampView();
   }
 
   /// Avanza el suavizado. Devuelve true si la camara se movio.
