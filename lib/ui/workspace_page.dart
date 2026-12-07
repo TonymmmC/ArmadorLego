@@ -93,7 +93,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     _settings.addListener(_onQualityChoice);
     _input = ViewportInput(_controller, _rig, isOverTrash: _isOverTrash);
     _input.touchMode.value = _touchFirst;
-    _showHelp = !_touchFirst;
+    _showHelp = false;
     _controller.addListener(() => _scene?.sync());
     _autosave = Autosave(_controller, LocalBuildStore());
     if (_autosave.restore()) _frameBuild();

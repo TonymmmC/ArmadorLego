@@ -42,7 +42,7 @@ final class HelpCard extends StatelessWidget {
       [Kbd('Doble toque')],
     ]),
     _Row(LucideIcons.stamp, 'Colocar varias', [
-      [Kbd('Tocar en el panel')],
+      [_IconChip(LucideIcons.list)],
     ]),
     _Row(LucideIcons.rotateCw, 'Rotar pieza', [
       [_IconChip(LucideIcons.rotateCw)],
@@ -201,7 +201,7 @@ BoxDecoration _chipDecoration(ShadColorScheme scheme) => BoxDecoration(
       boxShadow: [BoxShadow(color: scheme.border, offset: const Offset(0, 1))],
     );
 
-/// Tecla en un chip pequeno: borde fino, mono, fondo apagado.
+/// Tecla en un chip pequeno: borde fino, fondo apagado.
 final class Kbd extends StatelessWidget {
   const Kbd(this.label, {super.key});
 
@@ -219,7 +219,6 @@ final class Kbd extends StatelessWidget {
       child: Text(
         label,
         style: theme.textTheme.small.copyWith(
-          fontFamily: 'packages/shadcn_ui/GeistMono',
           fontSize: 11,
           fontWeight: FontWeight.w500,
           height: 1.1,
@@ -249,7 +248,7 @@ final class _IconChip extends StatelessWidget {
   }
 }
 
-/// Texto mono pequeno junto a un chip, como el "x2" del doble clic.
+/// Texto pequeno junto a un chip, como el "x2" del doble clic.
 final class _Times extends StatelessWidget {
   const _Times(this.text);
 
@@ -258,7 +257,6 @@ final class _Times extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(text,
       style: ShadTheme.of(context).mutedText.copyWith(
-          fontFamily: 'packages/shadcn_ui/GeistMono',
           fontSize: 11,
           fontWeight: FontWeight.w500));
 }
@@ -362,8 +360,11 @@ final class DragHint extends StatelessWidget {
           final drag = controller.drag;
           final isStamping = stamping.value;
           final isAdding = adding.value;
-          final visible = isStamping || isAdding || (drag != null && drag.isVisible);
           final valid = drag?.placement.isValid ?? true;
+          // En tactil los botones ya dicen que hacer: solo avisa si no encaja.
+          final visible = touch
+              ? (drag != null && drag.isVisible && !valid)
+              : isStamping || isAdding || (drag != null && drag.isVisible);
           return AnimatedOpacity(
             opacity: visible ? 1 : 0,
             duration: const Duration(milliseconds: 140),
@@ -384,15 +385,9 @@ final class DragHint extends StatelessWidget {
               ),
               child: Text(
                 !valid
-                    ? 'No encaja aqui'
+                    ? 'No encaja'
                     : isAdding
-                        ? (touch
-                            ? 'Tocar mueve  ·  Colocar fija'
-                            : 'Clic coloca  ·  R rota  ·  Esc cancela')
-                    : touch
-                        ? (isStamping
-                            ? 'Tocar coloca'
-                            : 'Soltar para colocar')
+                        ? 'Clic coloca  ·  R rota  ·  Esc cancela'
                         : isStamping
                         ? 'Clic coloca  ·  R rota  ·  Esc o clic derecho termina'
                         : 'R rota  ·  Esc cancela  ·  suelta en el panel para quitar',
