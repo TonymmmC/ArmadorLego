@@ -34,14 +34,16 @@ void main() {
   });
 
   test('la densidad se limita en celular y en escritorio', () {
-    expect(make(touch: true).dprFor(3), 1.5);
-    expect(make(touch: true).dprFor(1), 1.0);
+    final high =
+        RenderGovernor(touchFirst: true, forced: RenderQuality.high);
+    expect(high.dprFor(3), 1.5);
+    expect(high.dprFor(1), 1.0);
     expect(make(touch: false).dprFor(3), 2.0);
     expect(make(touch: false).dprFor(1.25), 1.25);
   });
 
   test('baja la calidad tras dos ventanas lentas seguidas', () {
-    final g = make();
+    final g = make(touch: false);
     RenderQuality? seen;
     g.onQuality = (q) => seen = q;
     var t = 0.0;
@@ -64,7 +66,7 @@ void main() {
   });
 
   test('un tiron aislado no baja la calidad', () {
-    final g = make();
+    final g = make(touch: false);
     var t = 0.0;
     for (var i = 0; i < 20; i++) {
       t += i == 5 ? 0.2 : 0.016;
@@ -78,7 +80,7 @@ void main() {
   });
 
   test('las pausas sin cambios no cuentan como lentitud', () {
-    final g = make();
+    final g = make(touch: false);
     var t = 0.0;
     for (var i = 0; i < 100; i++) {
       t += 1.0;
@@ -92,6 +94,70 @@ void main() {
     var t = 0.0;
     for (var i = 0; i < 80; i++) {
       t += 0.1;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.low);
+  });
+
+  test('en celular arranca en calidad baja y en escritorio en alta', () {
+    expect(make(touch: true).quality, RenderQuality.low);
+    expect(make(touch: false).quality, RenderQuality.high);
+    expect(make(touch: true).shadowMapSize, 0);
+    expect(make(touch: true).dprFor(3), 1.0);
+  });
+
+  test('sube a alta solo tras varios segundos con cuadros de sobra', () {
+    final g = make();
+    RenderQuality? seen;
+    g.onQuality = (q) => seen = q;
+    var t = 0.0;
+    // 60 fps: cinco segundos no alcanzan.
+    for (var i = 0; i < 300; i++) {
+      t += 1 / 60;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.low);
+    for (var i = 0; i < 100; i++) {
+      t += 1 / 60;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.high);
+    expect(seen, RenderQuality.high);
+    expect(g.shadowMapSize, 1024);
+  });
+
+  test('un cuadro lento reinicia la cuenta para subir', () {
+    final g = make();
+    var t = 0.0;
+    for (var round = 0; round < 4; round++) {
+      for (var i = 0; i < 200; i++) {
+        t += 1 / 60;
+        g.rendered(t);
+      }
+      // Una ventana a 30 fps rompe la racha.
+      for (var i = 0; i < 20; i++) {
+        t += 1 / 30;
+        g.rendered(t);
+      }
+    }
+    expect(g.quality, RenderQuality.low);
+  });
+
+  test('tras bajar por lentitud no vuelve a subir', () {
+    final g = make();
+    var t = 0.0;
+    for (var i = 0; i < 500; i++) {
+      t += 1 / 60;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.high);
+    for (var i = 0; i < 45; i++) {
+      t += 0.066;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.low);
+    for (var i = 0; i < 1200; i++) {
+      t += 1 / 60;
       g.rendered(t);
     }
     expect(g.quality, RenderQuality.low);

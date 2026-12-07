@@ -46,6 +46,14 @@ const CREASE = Math.PI / 6; // 30 degrees
 const loader = new LDrawLoader();
 const ROOT_URL = 'file:///' + ROOT.replace(/\\/g, '/').replace(/\/?$/, '/');
 loader.setPartsLibraryPath(ROOT_URL);
+// LOWPOLY=1: usa las primitivas de baja resolucion (p/8) donde existen. Los
+// studs y cilindros pasan de 16-48 segmentos a 8.
+if (process.env.LOWPOLY) {
+  const { readdirSync } = await import('node:fs');
+  const map = {};
+  for (const f of readdirSync(path.join(ROOT, 'p', '8'))) map[f] = '8/' + f;
+  loader.setFileMap(map);
+}
 
 function parseLDraw(text) {
   return new Promise((res, rej) => loader.parse(text, res, rej));

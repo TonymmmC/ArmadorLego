@@ -8,7 +8,14 @@ import '../domain/brick_catalog.dart';
 ///
 /// Los GLB salen de la biblioteca oficial LDraw (`tools/ldraw2glb`).
 /// Todas las piezas de un mismo tipo comparten la geometria.
+///
+/// Con `light` usa las mallas de `assets/parts_lo`: las mismas piezas con
+/// primitivas LDraw de baja resolucion (menos de la mitad de triangulos).
 final class PartLibrary {
+  PartLibrary({this.light = false});
+
+  final bool light;
+
   final Map<String, three.BufferGeometry> _geometries = {};
 
   final Map<String, Future<void>> _pending = {};
@@ -33,13 +40,33 @@ final class PartLibrary {
   Future<void> _loadOne(String id, {required bool center}) async {
     try {
       _geometries[id] =
-          await _loadGeometry('assets/parts/$id.glb', center: center);
+          await _loadGeometry('${light ? lightDir : fullDir}/$id.glb',
+              center: center);
     } finally {
       _pending.remove(id);
     }
   }
 
+  static const String fullDir = 'assets/parts';
+  static const String lightDir = 'assets/parts_lo';
+
   three.BufferGeometry? geometryById(String id) => _geometries[id];
+
+  /// Piezas cargadas en memoria.
+  int get loadedCount => _geometries.length;
+
+  /// Libera las geometrias que ya no usa la escena. Una pieza liberada se
+  /// vuelve a cargar si se pide de nuevo.
+  int release(Set<String> inUse) {
+    final unused = [
+      for (final id in _geometries.keys)
+        if (!inUse.contains(id) && !_pending.containsKey(id)) id,
+    ];
+    for (final id in unused) {
+      _geometries.remove(id)?.dispose();
+    }
+    return unused.length;
+  }
 
   static Future<three.BufferGeometry> _loadGeometry(String asset,
       {required bool center}) async {
@@ -117,6 +144,16 @@ final class PlasticMaterials {
         BrickLook.dragging => 0x202020,
         _ => 0x000000,
       };
+
+  /// Componentes lineales (0 a 1) de un color sRGB, para el color por instancia.
+  static (double, double, double) linearComponents(int rgb) {
+    final l = _linear(rgb);
+    return (
+      ((l >> 16) & 0xFF) / 255,
+      ((l >> 8) & 0xFF) / 255,
+      (l & 0xFF) / 255,
+    );
+  }
 
   /// three_js toma el hex como lineal y codifica la salida en sRGB.
   /// Sin esta conversion, los colores oficiales LDraw salen lavados.

@@ -127,10 +127,12 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     _governor.rendered(now);
     if (_showStats && now >= _nextStats) {
       _nextStats = now + 0.5;
+      final draw = _scene?.drawStats();
       _stats.value = 'FPS ${_governor.fps.round()}  '
           'calidad ${_governor.quality.name}  '
           'dpr ${_three.dpr.toStringAsFixed(2)}  '
-          'piezas ${_controller.assembly.brickCount}';
+          'piezas ${_controller.assembly.brickCount}'
+          '${draw == null ? '' : '  llamadas ${draw.$1}  triangulos ${draw.$2}'}';
     }
   }
 

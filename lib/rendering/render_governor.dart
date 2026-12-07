@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
-/// Calidad de dibujo. Baja sola si los cuadros tardan demasiado.
+/// Calidad de dibujo. Baja sola si los cuadros tardan demasiado. En celulares
+/// empieza en baja y sube una vez si sobran cuadros.
 enum RenderQuality {
   /// Sombras y la densidad que el equipo soporte.
   high,
@@ -16,19 +17,35 @@ enum RenderQuality {
 /// - Las sombras se recalculan solo cuando cambia la escena, no la cámara.
 /// - Mide el tiempo entre cuadros seguidos y baja la calidad si el promedio
 ///   se mantiene bajo [minFps].
+/// - En pantallas táctiles arranca en calidad baja y sube a alta solo tras
+///   [upSeconds] segundos de dibujo continuo sobre [upFps]. Si luego baja,
+///   no vuelve a subir: evita el vaivén.
 final class RenderGovernor {
   RenderGovernor({
     required this.touchFirst,
     this.minFps = 28,
     this.heartbeat = 3,
+    this.upFps = 52,
+    this.upSeconds = 6,
     RenderQuality? forced,
-  })  : _quality = forced ?? RenderQuality.high,
-        _locked = forced != null;
+  })  : _quality = forced ??
+            (touchFirst ? RenderQuality.low : RenderQuality.high),
+        _locked = forced != null,
+        lightGeometry = touchFirst || forced == RenderQuality.low;
 
   /// Celulares y tablets: menos densidad de píxeles y sin antialias.
   final bool touchFirst;
+  /// Mallas de baja resolución. Se decide al arrancar: cambiar de malla con
+  /// la escena armada obligaría a recargar todas las piezas.
+  final bool lightGeometry;
   final double minFps;
   final double heartbeat;
+
+  /// Cuadros por segundo desde los que se considera que sobra rendimiento.
+  final double upFps;
+
+  /// Segundos de dibujo continuo sobre [upFps] antes de subir la calidad.
+  final double upSeconds;
 
   RenderQuality _quality;
   final bool _locked;
@@ -43,6 +60,8 @@ final class RenderGovernor {
   double _windowSum = 0;
   int _windowCount = 0;
   int _slowWindows = 0;
+  double _spareSeconds = 0;
+  bool _demoted = false;
   double _fps = 0;
   int _frames = 0;
 
@@ -111,17 +130,38 @@ final class RenderGovernor {
 
   void _closeWindow() {
     final mean = _windowSum / _windowCount;
+    final seconds = _windowSum;
     _fps = mean > 0 ? 1 / mean : 0;
     _windowSum = 0;
     _windowCount = 0;
-    if (_locked || _quality == RenderQuality.low) return;
+    if (_locked) return;
+    if (_quality == RenderQuality.low) {
+      _climb(seconds);
+      return;
+    }
     _slowWindows = _fps < minFps ? _slowWindows + 1 : 0;
     // Dos ventanas seguidas lentas: evita bajar por un tirón aislado.
     if (_slowWindows >= 2) {
       _slowWindows = 0;
-      _quality = RenderQuality.low;
-      markScene();
-      onQuality?.call(_quality);
+      _demoted = true;
+      _setQuality(RenderQuality.low);
     }
+  }
+
+  /// Acumula tiempo con cuadros de sobra; un cuadro lento reinicia la cuenta.
+  void _climb(double seconds) {
+    if (_demoted) return;
+    _spareSeconds = _fps >= upFps ? _spareSeconds + seconds : 0;
+    if (_spareSeconds >= upSeconds) {
+      _spareSeconds = 0;
+      _slowWindows = 0;
+      _setQuality(RenderQuality.high);
+    }
+  }
+
+  void _setQuality(RenderQuality value) {
+    _quality = value;
+    markScene();
+    onQuality?.call(value);
   }
 }
