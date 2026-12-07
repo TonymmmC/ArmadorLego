@@ -52,6 +52,11 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   final ValueNotifier<String?> _stats = ValueNotifier(null);
   final bool _showStats = Uri.base.queryParameters['fps'] == '1';
   double _nextStats = 0;
+
+  /// Milisegundos medios (promedio movil) del dibujo y de la logica por cuadro.
+  double _drawMs = 0, _logicMs = 0;
+  final Stopwatch _probe = Stopwatch();
+  final Stopwatch _logicProbe = Stopwatch();
   BrickScene? _scene;
   bool _showHelp = true;
   bool _compact = false;
@@ -108,10 +113,14 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     _controller.onEvent = _sounds.play;
     scene.placeCamera(_rig.eye, _rig.target);
     _three.addAnimationEvent((dt) {
+      if (_showStats) _logicProbe..reset()..start();
       _rig.update(dt);
       scene.placeCamera(_rig.eye, _rig.target);
       scene.tick(dt);
       _input.flush();
+      if (_showStats) {
+        _logicMs += (_logicProbe.elapsedMicroseconds / 1000 - _logicMs) * 0.2;
+      }
     });
     _input.scene = scene;
     _scene = scene;
@@ -123,7 +132,11 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     final now = _clock.elapsedMicroseconds / 1e6;
     if (!_governor.shouldRender(now)) return;
     _scene?.prepareFrame();
+    if (_showStats) _probe..reset()..start();
     await _three.render(scene, camera, texture, dt);
+    if (_showStats) {
+      _drawMs += (_probe.elapsedMicroseconds / 1000 - _drawMs) * 0.2;
+    }
     _governor.rendered(now);
     if (_showStats && now >= _nextStats) {
       _nextStats = now + 0.5;
@@ -132,7 +145,11 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           'calidad ${_governor.quality.name}  '
           'dpr ${_three.dpr.toStringAsFixed(2)}  '
           'piezas ${_controller.assembly.brickCount}'
-          '${draw == null ? '' : '  llamadas ${draw.$1}  triangulos ${draw.$2}'}';
+          '${draw == null ? '' : '  llamadas ${draw.$1}  triangulos ${draw.$2}'}'
+          '  dibujo ${_drawMs.toStringAsFixed(1)} ms'
+          '  logica ${_logicMs.toStringAsFixed(2)} ms';
+      // Salida para medir fuera de pantalla (consola del navegador).
+      debugPrint('STATS ${_stats.value}');
     }
   }
 
