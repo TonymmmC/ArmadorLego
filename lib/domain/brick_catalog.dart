@@ -1,4 +1,5 @@
 ﻿import 'catalog_extra.dart';
+import 'catalog_farm.dart';
 import 'connectors.dart';
 import 'road_studs.dart';
 
@@ -18,6 +19,7 @@ enum BrickCategory {
   special('Especiales'),
   articulations('Articulaciones'),
   nature('Naturaleza'),
+  farm('Granja'),
   city('Ciudad'),
   vehicles('Vehículos'),
   lateral('Laterales');
@@ -46,6 +48,7 @@ final class BrickType {
     this.rolls = false,
     this.sideStuds = const [],
     this.freeform = false,
+    this.defaultColorCode,
   });
 
   final String id;
@@ -73,6 +76,10 @@ final class BrickType {
   /// sobresale. El origen LDraw de la pieza marca el centro de esa base,
   /// asi que la malla no se recentra por su caja.
   final bool meshAtOrigin;
+
+  /// Codigo LDraw del color que toma la paleta al elegir la pieza: un vidrio
+  /// nace transparente y el heno color paja. Null = no cambia el color.
+  final int? defaultColorCode;
 
   /// Pieza con ruedas: se apoya en cualquier superficie plana, no solo en
   /// studs. El chasis rueda sobre la placa base o sobre una calle.
@@ -254,6 +261,7 @@ abstract final class BrickCatalog {
     BrickType(id: '30414', name: 'Ladrillo 1x4 con studs laterales', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south), SideStud((2, 0), 1, Facing.south), SideStud((3, 0), 1, Facing.south)]),
     BrickType(id: '11211', name: 'Ladrillo 1x2, 2 studs laterales', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south)]),
     ...extraParts,
+    ...farmParts,
   ];
 
   static BrickType byId(String id) => all.firstWhere((type) => type.id == id);

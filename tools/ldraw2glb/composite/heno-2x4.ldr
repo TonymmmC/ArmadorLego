@@ -1,0 +1,14 @@
+0 Fardo de heno 2x4
+0 Name: heno-2x4.ldr
+0 Pieza compuesta de la app: dos ladrillos de alto, dos cinchos y ocho studs
+1 16 0 -24 0 40 0 0 0 24 0 0 0 20 box.dat
+1 16 -20 -25 0 3 0 0 0 25 0 0 0 22 box.dat
+1 16 20 -25 0 3 0 0 0 25 0 0 0 22 box.dat
+1 16 -30 -48 -10 1 0 0 0 1 0 0 0 1 stud.dat
+1 16 -30 -48 10 1 0 0 0 1 0 0 0 1 stud.dat
+1 16 -10 -48 -10 1 0 0 0 1 0 0 0 1 stud.dat
+1 16 -10 -48 10 1 0 0 0 1 0 0 0 1 stud.dat
+1 16 10 -48 -10 1 0 0 0 1 0 0 0 1 stud.dat
+1 16 10 -48 10 1 0 0 0 1 0 0 0 1 stud.dat
+1 16 30 -48 -10 1 0 0 0 1 0 0 0 1 stud.dat
+1 16 30 -48 10 1 0 0 0 1 0 0 0 1 stud.dat

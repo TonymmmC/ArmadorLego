@@ -118,6 +118,8 @@ blanco que la app tine por color.
 
 **Laterales.** 87087, 30414 y 11211 declaran sus studs de cara (`SideStud`). Colocar piezas sobre ellos pide piezas giradas sobre un lado, que la cuadricula (medios studs en horizontal, plates en vertical) no representa todavia.
 
+**Granja.** El caballo es la 4493c01 de LDraw: una malla, huella de 2x6 studs (sus cuatro patas), cabeza y cola sobresalen como las copas de los arboles. Heno, valla y bebedero (`heno-2x4`, `valla-1x4`, `bebedero-2x4`) son piezas compuestas con cajas y studs de LDraw en `tools/ldraw2glb/composite/`. Elegir el heno cambia el color de la paleta a Tostado.
+
 **Studs por celda.** Cada pieza declara en que celdas tiene studs arriba. Un tile no
 tiene ninguno: no acepta piezas encima. Una pendiente solo los tiene en su fila alta.
 `tools/ldraw2glb/analyze.mjs` mide esas celdas sobre la malla LDraw, no se escriben a mano.
@@ -131,6 +133,8 @@ node analyze.mjs        # medidas, altura y celdas con stud
 ```
 
 Copiar el GLB a `assets/parts/` y declararla en `BrickCatalog` con los datos medidos.
+Una pieza compuesta va en `tools/ldraw2glb/composite/<id>.ldr`.
+La malla ligera (`assets/parts_lo/`) sale de la misma conversion con `LOWPOLY=1`, y la miniatura con `node thumbs.mjs`.
 
 Los colores son los oficiales de `LDConfig.ldr`.
 
@@ -235,6 +239,8 @@ Cada pieza es una malla propia. La ciudad suma unas 485 mallas, el doble de llam
 
 - Mallas de piezas: biblioteca [LDraw](https://library.ldraw.org), licencia CC BY 4.0 (las piezas de la version usada).
   Atribucion: piezas de la LDraw Parts Library, convertidas a GLB con `tools/ldraw2glb`.
+  - Caballo: pieza 4493c01, autor Willy Tschager [Holly-Wood]. [library.ldraw.org/library/official/parts/4493c01.dat](https://library.ldraw.org/library/official/parts/4493c01.dat)
+  - Heno, valla y bebedero: cajas propias con los studs `stud.dat` y la caja `box.dat` de las primitivas LDraw.
 - Modelos de ejemplo: [Official Model Repository](https://library.ldraw.org/omr) de LDraw, licencia CC BY 4.0. Los archivos `.mpd` de `assets/examples/` conservan su encabezado original.
   - Dragon, Fenix y Serpiente marina: set 31161 Medieval Dragon (Creator 3-in-1), autor Philippe Hurbain [Philo]. [library.ldraw.org/omr/sets/5814](https://library.ldraw.org/omr/sets/5814)
   - Auto blanco: set 6426 Super Cycle Center, autor Ken Drew [Ken]. [library.ldraw.org/omr/sets/5840](https://library.ldraw.org/omr/sets/5840)

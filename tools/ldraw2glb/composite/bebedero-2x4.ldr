@@ -1,0 +1,8 @@
+0 Bebedero 2x4
+0 Name: bebedero-2x4.ldr
+0 Pieza compuesta de la app: base y cuatro paredes que dejan un hueco abierto
+1 16 0 -4 0 40 0 0 0 4 0 0 0 20 box.dat
+1 16 0 -16 16 40 0 0 0 8 0 0 0 4 box.dat
+1 16 0 -16 -16 40 0 0 0 8 0 0 0 4 box.dat
+1 16 36 -16 0 4 0 0 0 8 0 0 0 12 box.dat
+1 16 -36 -16 0 4 0 0 0 8 0 0 0 12 box.dat

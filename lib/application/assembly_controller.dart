@@ -161,7 +161,12 @@ final class AssemblyController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void selectType(BrickType type) => _update(() => _selectedType = type);
+  /// Elegir una pieza con color propio (vidrio, heno) cambia tambien el color.
+  void selectType(BrickType type) => _update(() {
+        _selectedType = type;
+        final code = type.defaultColorCode;
+        if (code != null) _selectedColor = BrickPalette.byCode(code);
+      });
 
   void selectColor(BrickColor color) => _update(() => _selectedColor = color);
 

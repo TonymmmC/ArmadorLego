@@ -657,4 +657,5 @@ const ldrawOriginsExtra = <String, (double, double, double)>{
   '99781': (0, -4, 20),
   '4081b': (0, -9, 10),
   '2654a': (0, 0, 8),
+  '4493c01': (0, -5, 57),
 };
