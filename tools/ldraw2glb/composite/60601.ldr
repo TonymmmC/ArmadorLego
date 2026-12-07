@@ -1,0 +1,5 @@
+0 Vidrio 1x2x2
+0 Name: 60601.ldr
+0 Vidrio 60601 en la posicion del marco 60592; el piso es el del marco
+0 BASE_Y 48
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 60601.dat

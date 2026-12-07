@@ -122,6 +122,8 @@ blanco que la app tine por color.
 
 **Puertas.** Marco y hoja son piezas separadas, como en LEGO. `hoja-60623` (LDraw 60623) entra en el marco 60596 y `hoja-3644` (LDraw 3644) en el 30179: `fillsOpeningOf` declara el marco, y la hoja solo cabe en su huella exacta, a la altura del piso del marco. Con otro marco, o corrida medio stud, choca como cualquier pieza. Los marcos 3579, 60599, 3417, 33227 y 28327 no tienen hoja.
 
+**Vidrios.** Cinco vidrios llenan el hueco de las ventanas 60592, 60593, 60594, 2493b y 30185 con el mismo mecanismo que las hojas (`fillsOpeningOf`): misma huella y altura que la ventana, nacen en Cristal (47) y se recolorean con el grupo Transparentes. La malla flota sobre el piso de la ventana: `0 BASE_Y <y>` en `composite/<id>.ldr` fija ese plano. El vidrio de la ventana saliente va corrido un stud en z para centrarlo en el marco.
+
 **Studs por celda.** Cada pieza declara en que celdas tiene studs arriba. Un tile no
 tiene ninguno: no acepta piezas encima. Una pendiente solo los tiene en su fila alta.
 `tools/ldraw2glb/analyze.mjs` mide esas celdas sobre la malla LDraw, no se escriben a mano.
@@ -135,7 +137,7 @@ node analyze.mjs        # medidas, altura y celdas con stud
 ```
 
 Copiar el GLB a `assets/parts/` y declararla en `BrickCatalog` con los datos medidos.
-Una pieza compuesta va en `tools/ldraw2glb/composite/<id>.ldr`.
+Una pieza compuesta va en `tools/ldraw2glb/composite/<id>.ldr`; la linea `0 BASE_Y <y>` fija su plano inferior en LDU.
 La malla ligera (`assets/parts_lo/`) sale de la misma conversion con `LOWPOLY=1`, y la miniatura con `node thumbs.mjs`.
 
 Los colores son los oficiales de `LDConfig.ldr`.
@@ -243,6 +245,7 @@ Cada pieza es una malla propia. La ciudad suma unas 485 mallas, el doble de llam
   Atribucion: piezas de la LDraw Parts Library, convertidas a GLB con `tools/ldraw2glb`.
   - Caballo: pieza 4493c01, autor Willy Tschager [Holly-Wood]. [library.ldraw.org/library/official/parts/4493c01.dat](https://library.ldraw.org/library/official/parts/4493c01.dat)
   - Hojas de puerta: 60623, autor Alex Taylor [anathema]; 3644, autor James Jessiman.
+  - Vidrios: 60601, autor Michael Heidemann [mikeheide]; 60602, autor Alex Taylor [anathema]; 86210, autor Magnus Forsberg [MagFors]; 2494, autor James Jessiman; 30186, autor Luis E. Fernandez [lfernand] (CC BY 2.0 y CC BY 4.0).
   - Heno, valla y bebedero: cajas propias con los studs `stud.dat` y la caja `box.dat` de las primitivas LDraw.
 - Modelos de ejemplo: [Official Model Repository](https://library.ldraw.org/omr) de LDraw, licencia CC BY 4.0. Los archivos `.mpd` de `assets/examples/` conservan su encabezado original.
   - Dragon, Fenix y Serpiente marina: set 31161 Medieval Dragon (Creator 3-in-1), autor Philippe Hurbain [Philo]. [library.ldraw.org/omr/sets/5814](https://library.ldraw.org/omr/sets/5814)

@@ -114,6 +114,10 @@ async function convert(id) {
   // a 180 degree rotation about X, det +1, so winding is preserved.
   let yMax = -Infinity;
   for (let i = 1; i < raw.length; i += 3) if (raw[i] > yMax) yMax = raw[i];
+  // Piezas compuestas: `0 BASE_Y <y>` fija el plano inferior (LDU, y hacia abajo).
+  // Sirve para un vidrio que flota sobre el piso del marco donde encaja.
+  const baseY = ownExists ? text.match(/^0 BASE_Y\s+(-?[\d.]+)/m) : null;
+  if (baseY) yMax = Number(baseY[1]);
   const pos = new Float32Array(raw.length);
   for (let i = 0; i < raw.length; i += 3) {
     pos[i] = raw[i] * SCALE;
