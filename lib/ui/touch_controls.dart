@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -401,6 +403,19 @@ final class _CompactBarState extends State<CompactBar> {
     super.dispose();
   }
 
+  /// Alto del menu: lo que queda bajo la barra. El panel ocupa unos 26 px
+  /// mas por su relleno y borde; el resto es margen con el borde inferior.
+  /// El panel se dibuja fuera de la capa de escala, pero hereda su
+  /// MediaQuery: el alto real es ese alto por el factor.
+  double _menuMaxHeight(BuildContext overlay) {
+    final screen = MediaQuery.sizeOf(overlay).height * UiScale.of(overlay);
+    final box = context.findRenderObject();
+    final barBottom = box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset(0, box.size.height)).dy
+        : 0.0;
+    return math.max(120.0, screen - barBottom - 4 - 26 - 8);
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = ShadTheme.of(context).colorScheme;
@@ -439,19 +454,10 @@ final class _CompactBarState extends State<CompactBar> {
           ),
           ShadPopover(
             controller: _menu,
-            // Bajo el boton y con el borde derecho a su altura: queda el margen
-            // de la barra. En ShadAnchorAuto el ancla vertical 1 abre hacia
-            // abajo y la horizontal -1 pega el borde derecho al objetivo.
-            anchor: const ShadAnchorAuto(
-              offset: Offset(0, 4),
-              followerAnchor: Alignment.bottomLeft,
-              targetAnchor: Alignment.bottomRight,
-            ),
             popover: (context) => SizedBox(
               width: 240,
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height - 96),
+                constraints: BoxConstraints(maxHeight: _menuMaxHeight(context)),
                 child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                 _item(

@@ -24,8 +24,9 @@ void main() {
     settings.dispose();
   });
 
-  Future<void> pump(WidgetTester tester, UiSize size) async {
-    tester.view.physicalSize = const Size(780, 1688);
+  Future<void> pump(WidgetTester tester, UiSize size,
+      {Size screen = const Size(390, 844)}) async {
+    tester.view.physicalSize = screen * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     settings.setUiSize(size);
@@ -65,6 +66,9 @@ void main() {
 
   const screen = Size(390, 844);
 
+  Rect panelRect(WidgetTester tester) =>
+      tester.getRect(find.byType(SingleChildScrollView).last);
+
   /// La fuente de pruebas ensancha el texto: un desborde horizontal de una
   /// etiqueta no cuenta, cualquier otro error si.
   void expectNoLayoutErrors(WidgetTester tester) {
@@ -102,6 +106,43 @@ void main() {
         await tester.tap(baja);
         await tester.pumpAndSettle();
         expect(settings.quality, QualityChoice.low);
+        expectNoLayoutErrors(tester);
+      });
+
+      testWidgets('el menu y Ejemplos abren bajo la barra y dentro de pantalla',
+          (tester) async {
+        await pump(tester, size);
+        final bar = tester.getRect(find.byType(CompactBar));
+        await tester.tap(find.byIcon(LucideIcons.shapes));
+        await tester.pumpAndSettle();
+        final examples = tester.getRect(find.text('Animado'));
+        expect(examples.top, greaterThanOrEqualTo(bar.bottom));
+        expect(examples.bottom, lessThanOrEqualTo(screen.height));
+        await tester.tapAt(const Offset(5, 400));
+        await tester.pumpAndSettle();
+        await openMenu(tester);
+        final panel = panelRect(tester);
+        expect(panel.top, greaterThanOrEqualTo(bar.bottom));
+        expect(panel.bottom, lessThanOrEqualTo(screen.height));
+        expect(panel.left, greaterThanOrEqualTo(0));
+        expect(panel.right, lessThanOrEqualTo(screen.width));
+        expectNoLayoutErrors(tester);
+      });
+
+      testWidgets('en una pantalla baja el panel se acorta y hace scroll',
+          (tester) async {
+        const short = Size(390, 560);
+        await pump(tester, size, screen: short);
+        final bar = tester.getRect(find.byType(CompactBar));
+        await openMenu(tester);
+        final panel = panelRect(tester);
+        expect(panel.top, greaterThanOrEqualTo(bar.bottom));
+        expect(panel.bottom, lessThanOrEqualTo(short.height));
+        await tester.ensureVisible(find.text('Baja'));
+        await tester.pumpAndSettle();
+        final baja = tester.getRect(find.text('Baja'));
+        expect(baja.bottom, lessThanOrEqualTo(panel.bottom));
+        expect(baja.top, greaterThanOrEqualTo(panel.top));
         expectNoLayoutErrors(tester);
       });
 
