@@ -88,8 +88,14 @@ async function gesture(name, fingers, ms) {
     ? [[cx + 90 * Math.sin(k), cy + 60 * Math.cos(k)]]
     : [[cx - 60 - 40 * Math.sin(k), cy], [cx + 60 + 40 * Math.sin(k), cy + 20 * Math.cos(k)]];
   await touch('touchStart', pos(0));
+  let shot = false;
   for (let k = 0; Date.now() - t0 < ms; k += 0.05) {
     await touch('touchMove', pos(k)); await sleep(16);
+    if (process.env.SHOT_MID && !shot && Date.now() - t0 > ms / 2) {
+      shot = true;
+      const img = await send('Page.captureScreenshot', { format: 'png' });
+      (await import('node:fs')).writeFileSync(process.env.SHOT_MID.replace('.png', `-${name.replace(' ', '')}.png`), Buffer.from(img.data, 'base64'));
+    }
   }
   await touch('touchEnd', []);
   const raf = await evaluate('window.__raf.slice()');

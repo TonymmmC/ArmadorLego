@@ -327,6 +327,12 @@ final class BrickScene implements ScenePicker {
     }
   }
 
+  /// Solo la pose: el color no cambia mientras la pieza se mueve.
+  void _writeMatrix(_BrickVisual visual) {
+    _groups[visual.groupKey]!
+        .writeMatrix(_slots.slotOf(visual.id), visual.mesh.matrix);
+  }
+
   void _write(_BrickVisual visual) {
     // La pieza invalida se pinta toda de rojo: el color propio no cuenta.
     final rgb = visual.look == BrickLook.invalid ? 0xFFFFFF : visual.rgb;
@@ -387,7 +393,7 @@ final class BrickScene implements ScenePicker {
     if (_moving.isEmpty) return;
     final t = 1 - math.exp(-_followSharpness * dt);
     for (final visual in _moving) {
-      if (visual.follow(t)) _write(visual);
+      if (visual.follow(t)) _writeMatrix(visual);
     }
     _moving.removeWhere((visual) => visual.frozen);
     governor.markScene();
@@ -843,8 +849,14 @@ final class _InstanceGroup {
     _scene.add(mesh);
   }
 
-  void write(int slot, three.Matrix4 matrix, int rgb) {
+  void writeMatrix(int slot, three.Matrix4 matrix) {
     mesh.setMatrixAt(slot, matrix);
+    mesh.instanceMatrix!.needsUpdate = true;
+  }
+
+  void write(int slot, three.Matrix4 matrix, int rgb) {
+    writeMatrix(slot, matrix);
+    mesh.instanceColor!.needsUpdate = true;
     final (r, g, b) = PlasticMaterials.linearComponents(rgb);
     final color = mesh.instanceColor!.array;
     color[slot * 3] = r;
@@ -854,6 +866,8 @@ final class _InstanceGroup {
 
   /// Copia los datos de la ranura `from` a la ranura `to`.
   void copy(int from, int to) {
+    mesh.instanceMatrix!.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
     final m = mesh.instanceMatrix!.array;
     m.setRange(to * 16, to * 16 + 16, m, from * 16);
     final c = mesh.instanceColor!.array;
