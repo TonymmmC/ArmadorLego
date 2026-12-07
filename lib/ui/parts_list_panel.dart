@@ -113,11 +113,11 @@ final class _Row extends StatelessWidget {
         child: Row(children: [
           SizedBox(
             width: 40,
-            height: 22,
+            height: 30,
             child: BrickIcon(
               type: line.type,
               color: Color(line.color.argb),
-              size: const Size(40, 22),
+              size: const Size(40, 30),
             ),
           ),
           const SizedBox(width: 10),

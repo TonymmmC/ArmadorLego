@@ -148,7 +148,7 @@ final class _PartsSheetState extends State<PartsSheet> {
           input: widget.input,
           width: 84,
           height: 52,
-          iconSize: const Size(60, 30),
+          iconSize: const Size(56, 42),
           showName: false,
         ),
         Expanded(
@@ -195,9 +195,9 @@ final class _PartsSheetState extends State<PartsSheet> {
         color: color,
         selected: widget.controller.selectedType == types[index],
         input: widget.input,
-        width: 92,
-        height: 100,
-        iconSize: const Size(76, 44),
+        width: 104,
+        height: 132,
+        iconSize: const Size(84, 63),
       ),
     );
   }
@@ -308,12 +308,26 @@ final class _PartCard extends StatelessWidget {
           if (showName)
             SizedBox(
               width: double.infinity,
+              height: 28,
               child: Text(
                 type.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
+                overflow: TextOverflow.clip,
                 style: theme.textTheme.small.copyWith(
-                    fontSize: 11.5, fontWeight: FontWeight.w500, height: 1.2),
+                    fontSize: 11, fontWeight: FontWeight.w500, height: 1.2),
+              ),
+            ),
+          if (showName)
+            SizedBox(
+              width: double.infinity,
+              child: Text(
+                type.id,
+                maxLines: 1,
+                style: theme.mutedText.copyWith(
+                  fontFamily: 'packages/shadcn_ui/GeistMono',
+                  fontSize: 10,
+                  height: 1.2,
+                ),
               ),
             ),
         ]),

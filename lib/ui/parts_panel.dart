@@ -251,7 +251,7 @@ final class _PartsGrid extends StatelessWidget {
               crossAxisCount: 2,
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              mainAxisExtent: 104,
+              mainAxisExtent: 152,
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) => _PartCard(
@@ -328,18 +328,19 @@ final class _PartCardState extends State<_PartCard> {
                   child: BrickIcon(
                       type: type,
                       color: widget.color,
-                      size: const Size(96, 50)),
+                      size: const Size(112, 84)),
                 ),
               ),
               const SizedBox(height: 4),
               SizedBox(
                 width: double.infinity,
+                height: 30,
                 child: Text(
                   type.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                  overflow: TextOverflow.clip,
                   style: theme.textTheme.small.copyWith(
-                      fontSize: 12, fontWeight: FontWeight.w500, height: 1.2),
+                      fontSize: 12, fontWeight: FontWeight.w500, height: 1.25),
                 ),
               ),
               const SizedBox(height: 1),

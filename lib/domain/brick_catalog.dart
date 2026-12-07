@@ -242,7 +242,7 @@ abstract final class BrickCatalog {
     BrickType(id: '87087', name: 'Ladrillo 1x1 con stud lateral', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south)]),
     BrickType(id: '4070', name: 'Ladrillo 1x1 con faro', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
     BrickType(id: '30414', name: 'Ladrillo 1x4 con studs laterales', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south), SideStud((2, 0), 1, Facing.south), SideStud((3, 0), 1, Facing.south)]),
-    BrickType(id: '11211', name: 'Ladrillo 1x2 con dos studs laterales', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south)]),
+    BrickType(id: '11211', name: 'Ladrillo 1x2, 2 studs laterales', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south)]),
     ...extraParts,
   ];
 

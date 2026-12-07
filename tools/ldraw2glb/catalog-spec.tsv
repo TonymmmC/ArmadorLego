@@ -49,11 +49,11 @@
 4161	Pendiente 33 3x3	slopes	slope
 3939	Pendiente 33 3x6	slopes	slope
 3675	Pendiente 33 3x3 doble convexa	slopes	slope
-3676	Pendiente 45 2x2 invertida convexa	slopes	slope
+3676	Pendiente 45 2x2 inv. convexa	slopes	slope
 3678b	Pendiente 65 2x2x2	slopes	slope
 3684c	Pendiente 75 2x2x3	slopes	slope
 3685	Pendiente 75 2x2x3 doble convexa	slopes	slope
-3688	Pendiente 75 2x2x2 convexa cuádruple	slopes	slope
+3688	Pendiente 75 2x2x2 cuádruple	slopes	slope
 4460b	Pendiente 75 2x1x3	slopes	slope
 3747b	Pendiente 33 3x2 invertida	slopes	slope
 2449	Pendiente 75 2x1x3 invertida	slopes	slope
@@ -73,7 +73,7 @@
 30249	Pendiente 55 1x6x5	slopes	slope
 2937	Pendiente 55 1x6x5 con soportes	slopes	slope
 4861	Pendiente 45 3x4 doble	slopes	slope
-13548	Pendiente 45 2x2 convexa con esquina	slopes	slope
+13548	Pendiente 45 2x2 convexa esquina	slopes	slope
 3573	Curva 4x1x1.67	curves	slope
 11477	Curva 2x1	curves	slope
 24201	Curva 2x1 invertida	curves	slope
@@ -91,8 +91,8 @@
 44675	Curva superior 2x2x1 con hoyuelos	curves	slope
 15068	Curva 2x2x0.67	curves	slope
 32803	Curva 2x2 invertida	curves	slope
-5093	Curva 2x2x0.67 con muesca derecha	curves	slope
-5095	Curva 2x2x0.67 con muesca izquierda	curves	slope
+5093	Curva 2x2x0.67 muesca derecha	curves	slope
+5095	Curva 2x2x0.67 muesca izquierda	curves	slope
 33243	Ladrillo 1x3x2 con tope curvo	curves	box
 6091	Ladrillo 2x1x1.33 con tope curvo	curves	box
 1762	Pendiente 31 2x2 doble curva	curves	slope
@@ -110,7 +110,7 @@
 30367b	Cilindro 2x2 con domo	round	round
 30151b	Cilindro 2x2x1.67 con domo	round	round
 6141	Plate redondo 1x1 liso	round	round
-18674	Plate redondo 2x2 con stud central	round	round
+18674	Plate redondo 2x2 stud central	round	round
 60474	Plate redondo 4x4 con agujero	round	round
 11833	Plate redondo 4x4 con hueco 2x2	round	round
 6177	Plate redondo 8x8	round	round
@@ -122,7 +122,7 @@
 716b	Ladrillo semicírculo 2x4	round	round
 1871	Ladrillo cuarto de domo 1x1	round	round
 43888	Columna 1x1x6	round	round
-85861	Plate redondo 1x1 con stud abierto	round	round
+85861	Plate redondo 1x1 stud abierto	round	round
 6222	Ladrillo redondo 4x4 con agujeros	round	round
 87081	Ladrillo redondo 4x4	round	round
 4591	Ladrillo redondo 2x2x2 con aletas	round	round
@@ -152,8 +152,8 @@
 2554	Puerta 1x3x6 con arco	windows	window
 2400	Puerta 1x5x10 con arco	windows	window
 30223	Puerta 1x5x7.5	windows	window
-30073	Puerta 1x6x8 izquierda con ventana	windows	window
-30074	Puerta 1x6x8 derecha con ventana	windows	window
+30073	Puerta 1x6x8 izq. con ventana	windows	window
+30074	Puerta 1x6x8 der. con ventana	windows	window
 2596	Puerta 1x9x11	windows	window
 24054	Puerta 1x4x7.67 con arco	windows	window
 33216	Puerta 1x4x11.33 con arco	windows	window
@@ -222,7 +222,7 @@
 30077	Cerca 1x6x2	garden	box
 30110	Cerca 2x12x6	garden	box
 30056	Cerca cuarto de círculo 4x4x2	garden	box
-21229	Cerca cuarto de círculo 4x4x2 con studs	garden	box
+21229	Cerca 1/4 círculo 4x4x2 studs	garden	box
 11062	Poste de farol 2x2x7	garden	round
 2039	Poste de farol 2x2x7 con base	garden	round
 2038	Poste de señal 1	garden	box
