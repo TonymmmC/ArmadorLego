@@ -308,10 +308,16 @@ final class _BrickVisual {
 
   void follow(double t) {
     final p = mesh.position;
-    final current = vm.Vector3(p.x, p.y, p.z);
-    current.add((_goal - current) * t);
-    final yaw = mesh.rotation.y + _shortestAngle(_goalYaw - mesh.rotation.y) * t;
-    _apply(current, yaw);
+    final dx = _goal.x - p.x, dy = _goal.y - p.y, dz = _goal.z - p.z;
+    final dyaw = _shortestAngle(_goalYaw - mesh.rotation.y);
+    // En reposo no se toca la malla: con cientos de piezas ahorra trabajo
+    // en cada cuadro.
+    if (dx.abs() < 1e-4 && dy.abs() < 1e-4 && dz.abs() < 1e-4 && dyaw.abs() < 1e-4) {
+      if (dx != 0 || dy != 0 || dz != 0 || dyaw != 0) _apply(_goal, _goalYaw);
+      return;
+    }
+    mesh.position.setValues(p.x + dx * t, p.y + dy * t, p.z + dz * t);
+    mesh.rotation.y += dyaw * t;
   }
 
   void _apply(vm.Vector3 position, double yaw) {
