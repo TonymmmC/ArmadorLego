@@ -157,6 +157,17 @@ final class AssemblyController extends ChangeNotifier {
 
   void selectColor(BrickColor color) => _update(() => _selectedColor = color);
 
+  /// Cambia el color de una pieza colocada. Es una edicion mas del historial:
+  /// deshacer y rehacer la revierten. Sin efecto si la pieza no existe o ya
+  /// tiene ese color. Devuelve true si cambio algo.
+  bool recolor(BrickId id, BrickColor color) {
+    final brick = assembly.brickById(id);
+    if (brick == null || brick.color == color || _drag != null) return false;
+    _commit(BuildEdit(removed: [brick], added: [brick.withColor(color)]));
+    notifyListeners();
+    return true;
+  }
+
   void setHovered(BrickId? id) {
     if (id != _hovered) _update(() => _hovered = id);
   }

@@ -177,13 +177,16 @@ final class PlacedBrick {
 
   PlacedBrick movedTo(GridPos newOrigin) => _copy(origin: newOrigin);
 
+  PlacedBrick withColor(BrickColor newColor) => _copy(color: newColor);
+
   PlacedBrick rotatedQuarter() =>
       _copy(quarterTurns: (quarterTurns + 1) % 4);
 
-  PlacedBrick _copy({GridPos? origin, int? quarterTurns}) => PlacedBrick(
+  PlacedBrick _copy({GridPos? origin, int? quarterTurns, BrickColor? color}) =>
+      PlacedBrick(
         id: id,
         type: type,
-        color: color,
+        color: color ?? this.color,
         origin: origin ?? this.origin,
         quarterTurns: quarterTurns ?? this.quarterTurns,
       );

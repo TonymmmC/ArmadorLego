@@ -71,7 +71,8 @@ final class _PartsPanelState extends State<PartsPanel> {
           onClaim: widget.input.claimUi,
           excludeFocus: false,
           child: ListenableBuilder(
-            listenable: Listenable.merge([widget.controller, _search]),
+            listenable: Listenable.merge(
+                [widget.controller, widget.input.selection, _search]),
             builder: (context, _) => Column(children: [
               ExcludeFocus(child: const _Header()),
               Divider(color: scheme.border),
@@ -112,7 +113,7 @@ final class _PartsPanelState extends State<PartsPanel> {
                 ),
               ),
               Divider(color: scheme.border),
-              ExcludeFocus(child: _ColorSection(widget.controller)),
+              ExcludeFocus(child: _ColorSection(widget.controller, widget.input)),
             ]),
           ),
         ),
@@ -439,12 +440,16 @@ final class _PartCardState extends State<_PartCard> {
 }
 
 final class _ColorSection extends StatelessWidget {
-  const _ColorSection(this.controller);
+  const _ColorSection(this.controller, this.input);
 
   final AssemblyController controller;
+  final ViewportInput input;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    // Con una pieza seleccionada la paleta muestra y cambia su color.
+    final current = input.selectedBrickColor ?? controller.selectedColor;
+    return Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,7 +458,7 @@ final class _ColorSection extends StatelessWidget {
               const PanelLabel('Color'),
               const Spacer(),
               Text(
-                controller.selectedColor.name,
+                current.name,
                 style: ShadTheme.of(context).mutedText.copyWith(fontSize: 12),
               ),
             ]),
@@ -467,11 +472,10 @@ final class _ColorSection extends StatelessWidget {
                     builder: (_) => Text(color.name),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => controller.selectColor(color),
+                      onTap: () => input.pickColor(color),
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
-                        child: _Swatch(
-                            color, selected: controller.selectedColor == color),
+                        child: _Swatch(color, selected: current == color),
                       ),
                     ),
                   ),
@@ -489,11 +493,10 @@ final class _ColorSection extends StatelessWidget {
                     builder: (_) => Text(color.name),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => controller.selectColor(color),
+                      onTap: () => input.pickColor(color),
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
-                        child: _Swatch(
-                            color, selected: controller.selectedColor == color),
+                        child: _Swatch(color, selected: current == color),
                       ),
                     ),
                   ),
@@ -501,7 +504,8 @@ final class _ColorSection extends StatelessWidget {
             ),
           ],
         ),
-      );
+    );
+  }
 }
 
 final class _Swatch extends StatelessWidget {

@@ -161,6 +161,23 @@ final class ViewportInput {
     }
   }
 
+  /// Color de la pieza seleccionada, o null sin seleccion.
+  BrickColor? get selectedBrickColor {
+    final id = selection.value;
+    return id == null ? null : _controller.assembly.brickById(id)?.color;
+  }
+
+  /// Toque en la paleta: con una pieza seleccionada la recolorea; sin ella,
+  /// elige el color de las piezas nuevas.
+  void pickColor(BrickColor color) {
+    final id = selection.value;
+    if (id != null && _controller.assembly.brickById(id) != null) {
+      _controller.recolor(id, color);
+    } else {
+      _controller.selectColor(color);
+    }
+  }
+
   void _select(BrickId id) {
     _controller.setHovered(id);
     selection.value = id;
@@ -433,9 +450,9 @@ final class ViewportInput {
       case _Mode.erasePress:
         if (wasClick) _eraseBrick(_pressedId!);
       case _Mode.pressingBrick:
-        if (_touch && wasClick) _select(_pressedId!);
+        if (wasClick) _select(_pressedId!);
       case _Mode.orbiting:
-        if (_touch && wasClick) _deselect();
+        if (wasClick) _deselect();
       case _Mode.panning:
         if (wasClick && _middlePressed) {
           _copyBrickAt(event.localPosition);
@@ -931,8 +948,12 @@ final class ViewportInput {
     }
   }
 
-  void _updateHover(Offset position) =>
-      _controller.setHovered(_pick(position)?.brickId);
+  /// Con una pieza seleccionada el resalte no sigue al cursor: la seleccion
+  /// sobrevive al paso por la paleta.
+  void _updateHover(Offset position) {
+    if (selection.value != null) return;
+    _controller.setHovered(_pick(position)?.brickId);
+  }
 
   bool _isDoubleClick(BrickId id) {
     final now = DateTime.now();

@@ -85,7 +85,12 @@ final class _PartsSheetState extends State<PartsSheet> {
           excludeFocus: false,
           child: ListenableBuilder(
             listenable: Listenable.merge(
-                [widget.controller, widget.input.carrying, _search]),
+                [
+              widget.controller,
+              widget.input.carrying,
+              widget.input.selection,
+              _search,
+            ]),
             builder: (context, _) {
               final open = _open && !widget.input.carrying.value;
               return AnimatedSize(
@@ -260,15 +265,19 @@ final class _PartsSheetState extends State<PartsSheet> {
     );
   }
 
-  Widget _colorsList() => ListView(
+  Widget _colorsList() {
+    // Con una pieza seleccionada la paleta muestra y cambia su color.
+    final current =
+        widget.input.selectedBrickColor ?? widget.controller.selectedColor;
+    return ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 4),
         children: [
           for (final color in BrickPalette.all)
             _Swatch(
               color,
-              selected: widget.controller.selectedColor == color,
-              onTap: () => widget.controller.selectColor(color),
+              selected: current == color,
+              onTap: () => widget.input.pickColor(color),
             ),
           // Separador del grupo de vidrios.
           Padding(
@@ -281,11 +290,12 @@ final class _PartsSheetState extends State<PartsSheet> {
           for (final color in BrickPalette.transparent)
             _Swatch(
               color,
-              selected: widget.controller.selectedColor == color,
-              onTap: () => widget.controller.selectColor(color),
+              selected: current == color,
+              onTap: () => widget.input.pickColor(color),
             ),
         ],
-      );
+    );
+  }
 }
 
 final class _CategoryChip extends StatelessWidget {
