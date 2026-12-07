@@ -2,7 +2,18 @@ import 'package:brick_assembler/rendering/render_governor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  RenderGovernor make({bool touch = true}) => RenderGovernor(touchFirst: touch);
+  RenderGovernor make({bool touch = true, RenderQuality? chosen}) =>
+      RenderGovernor(touchFirst: touch, chosen: chosen);
+
+  /// Dibuja `frames` cuadros a `fps` y devuelve el tiempo final.
+  double run(RenderGovernor g, double from, int frames, double fps) {
+    var t = from;
+    for (var i = 0; i < frames; i++) {
+      t += 1 / fps;
+      g.rendered(t);
+    }
+    return t;
+  }
 
   test('dibuja si algo cambio y luego espera', () {
     final g = make();
@@ -33,256 +44,211 @@ void main() {
     expect(g.consumeSceneDirty(), isFalse);
   });
 
-  test('la densidad se limita en celular y en escritorio', () {
-    final high =
-        RenderGovernor(touchFirst: true, forced: RenderQuality.high);
-    expect(high.dprFor(3), 1.5);
-    expect(high.dprFor(1), 1.0);
-    expect(make(touch: false).dprFor(3), 2.0);
-    expect(make(touch: false).dprFor(1.25), 1.25);
-  });
-
-  test('baja la calidad tras dos ventanas lentas seguidas', () {
-    final g = make(touch: false);
-    RenderQuality? seen;
-    g.onQuality = (q) => seen = q;
-    var t = 0.0;
-    // 15 fps sostenidos: 66 ms entre cuadros.
-    for (var i = 0; i < 20; i++) {
-      t += 0.066;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.high);
-    for (var i = 0; i < 25; i++) {
-      t += 0.066;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.low);
-    expect(seen, RenderQuality.low);
-    expect(g.dprFor(3), 1.0);
-    expect(g.shadowMapSize, 0);
-    expect(g.simpleMaterials, isTrue);
-    expect(g.fps, closeTo(15, 1));
-  });
-
-  test('un tiron aislado no baja la calidad', () {
-    final g = make(touch: false);
-    var t = 0.0;
-    for (var i = 0; i < 20; i++) {
-      t += i == 5 ? 0.2 : 0.016;
-      g.rendered(t);
-    }
-    for (var i = 0; i < 60; i++) {
-      t += 0.016;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.high);
-  });
-
-  test('las pausas sin cambios no cuentan como lentitud', () {
-    final g = make(touch: false);
-    var t = 0.0;
-    for (var i = 0; i < 100; i++) {
-      t += 1.0;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.high);
-  });
-
-  test('una calidad forzada no cambia', () {
-    final g = RenderGovernor(touchFirst: true, forced: RenderQuality.low);
-    var t = 0.0;
-    for (var i = 0; i < 80; i++) {
-      t += 0.1;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.low);
-  });
-
-  test('en celular arranca en calidad baja y en escritorio en alta', () {
-    expect(make(touch: true).quality, RenderQuality.low);
-    expect(make(touch: false).quality, RenderQuality.high);
-    expect(make(touch: true).shadowMapSize, 0);
-    expect(make(touch: true).dprFor(3), 1.0);
-  });
-
-  test('sube a alta solo tras varios segundos con cuadros de sobra', () {
-    final g = make();
-    RenderQuality? seen;
-    g.onQuality = (q) => seen = q;
-    var t = 0.0;
-    // 60 fps: cinco segundos no alcanzan.
-    for (var i = 0; i < 300; i++) {
-      t += 1 / 60;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.low);
-    for (var i = 0; i < 100; i++) {
-      t += 1 / 60;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.high);
-    expect(seen, RenderQuality.high);
-    expect(g.shadowMapSize, 1024);
-  });
-
-  test('un cuadro lento reinicia la cuenta para subir', () {
-    final g = make();
-    var t = 0.0;
-    for (var round = 0; round < 4; round++) {
-      for (var i = 0; i < 200; i++) {
-        t += 1 / 60;
-        g.rendered(t);
-      }
-      // Una ventana a 30 fps rompe la racha.
-      for (var i = 0; i < 20; i++) {
-        t += 1 / 30;
-        g.rendered(t);
-      }
-    }
-    expect(g.quality, RenderQuality.low);
-  });
-
-  test('tras bajar por lentitud no vuelve a subir', () {
-    final g = make();
-    var t = 0.0;
-    for (var i = 0; i < 500; i++) {
-      t += 1 / 60;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.high);
-    for (var i = 0; i < 45; i++) {
-      t += 0.066;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.low);
-    for (var i = 0; i < 1200; i++) {
-      t += 1 / 60;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.low);
-  });
-
-  test('con un gesto baja la escala y la restaura al soltar', () {
-    final g = make();
-    expect(g.renderScale, 1);
-    g.markGesture(10);
-    expect(g.updateScale(10.01), isTrue);
-    expect(g.renderScale, RenderGovernor.gestureScale);
-    expect(g.dprFor(3), closeTo(0.6, 1e-9));
-    // Dentro del margen sigue baja: no hay cambio.
-    expect(g.updateScale(10.2), isFalse);
-    // Pasado el margen pide volver a dibujar sin otro cambio de escena.
-    g.consumeSceneDirty();
-    g.rendered(10.3);
-    expect(g.shouldRender(10.4), isTrue);
-    expect(g.updateScale(10.4), isTrue);
-    expect(g.renderScale, 1);
-    expect(g.dprFor(3), 1.0);
-  });
-
-  test('en escritorio el gesto no cambia la escala', () {
-    final g = make(touch: false);
-    g.markGesture(5);
-    expect(g.updateScale(5.1), isFalse);
-    expect(g.renderScale, 1);
-  });
-
-  test('si en calidad baja siguen lentos, baja la escala base de a pasos', () {
-    final g = make();
-    var t = 0.0;
-    for (var i = 0; i < 45; i++) {
-      t += 0.066;
-      g.rendered(t);
-    }
-    expect(g.baseScale, closeTo(0.85, 1e-9));
-    for (var i = 0; i < 200; i++) {
-      t += 0.066;
-      g.rendered(t);
-    }
-    expect(g.baseScale, closeTo(0.5, 1e-9));
-    g.updateScale(t + 5);
-    expect(g.renderScale, closeTo(0.5, 1e-9));
-    expect(g.quality, RenderQuality.low);
-  });
-
-  test('la escala base se recupera antes de subir la calidad', () {
-    final g = make();
-    var t = 0.0;
-    for (var i = 0; i < 45; i++) {
-      t += 0.066;
-      g.rendered(t);
-    }
-    expect(g.baseScale, lessThan(1));
-    for (var i = 0; i < 400; i++) {
-      t += 1 / 60;
-      g.rendered(t);
-    }
-    expect(g.baseScale, 1);
-    expect(g.quality, RenderQuality.low);
-    for (var i = 0; i < 400; i++) {
-      t += 1 / 60;
-      g.rendered(t);
-    }
-    expect(g.quality, RenderQuality.high);
-  });
-
-  test('una calidad forzada no ajusta la escala base', () {
-    final g = RenderGovernor(touchFirst: true, forced: RenderQuality.low);
-    var t = 0.0;
-    for (var i = 0; i < 100; i++) {
-      t += 0.1;
-      g.rendered(t);
-    }
-    expect(g.baseScale, 1);
-  });
-
-  group('eleccion del menu', () {
-    test('Baja y Alta fijan la calidad aunque los cuadros digan otra cosa', () {
-      final g = make(touch: false);
-      g.choose(RenderQuality.low);
-      expect(g.quality, RenderQuality.low);
-      var t = 0.0;
-      for (var i = 0; i < 1000; i++) {
-        t += 1 / 60;
-        g.rendered(t);
-      }
-      expect(g.quality, RenderQuality.low);
-      g.choose(RenderQuality.high);
-      for (var i = 0; i < 100; i++) {
-        t += 0.1;
-        g.rendered(t);
-      }
+  group('configuracion de cada nivel', () {
+    test('Alta: densidad del equipo hasta 2, antialias, sombras y Phong', () {
+      final g = make(touch: true, chosen: RenderQuality.high);
       expect(g.quality, RenderQuality.high);
-    });
-
-    test('Media tiene sombras, materiales simples y menos densidad que Alta', () {
-      final g = make(touch: false);
-      g.choose(RenderQuality.medium);
+      expect(g.dprFor(3), 2.0);
+      expect(g.dprFor(1.5), 1.5);
+      expect(g.antialias, isTrue);
+      expect(g.lightGeometry, isFalse);
       expect(g.shadowMapSize, greaterThan(0));
-      expect(g.simpleMaterials, isTrue);
-      expect(g.dprFor(3), lessThan(2.0));
-      expect(g.dprFor(3), greaterThan(1.0));
+      expect(g.simpleMaterials, isFalse);
+      expect(g.fillLight, isTrue);
     });
 
-    test('Auto en celular vuelve a arrancar en baja y sube con los cuadros', () {
-      final g = make();
-      g.choose(RenderQuality.high);
-      g.choose(null);
-      expect(g.quality, RenderQuality.low);
+    test('Media: densidad 1.5, geometria normal, sin sombras, sin antialias',
+        () {
+      final g = make(touch: true, chosen: RenderQuality.medium);
+      expect(g.dprFor(3), 1.5);
+      expect(g.dprFor(1), 1.0);
+      expect(g.antialias, isFalse);
+      expect(g.lightGeometry, isFalse);
+      expect(g.shadowMapSize, 0);
+      expect(g.fillLight, isTrue);
+    });
+
+    test('Baja: densidad 1, piezas livianas, sin sombras ni relleno', () {
+      final g = make(touch: true, chosen: RenderQuality.low);
+      expect(g.dprFor(3), 1.0);
+      expect(g.antialias, isFalse);
+      expect(g.lightGeometry, isTrue);
+      expect(g.shadowMapSize, 0);
+      expect(g.simpleMaterials, isTrue);
+      expect(g.fillLight, isFalse);
+    });
+
+    test('los tres niveles dan densidades distintas en un equipo de 3', () {
+      final dprs = [
+        for (final q in RenderQuality.values)
+          make(chosen: q).dprFor(3),
+      ];
+      expect(dprs.toSet().length, 3);
+    });
+
+    test('Auto: celular arranca en Media y escritorio en Alta', () {
+      expect(make(touch: true).quality, RenderQuality.medium);
+      expect(make(touch: false).quality, RenderQuality.high);
+      expect(make(touch: false).antialias, isTrue);
+      expect(make(touch: true).antialias, isFalse);
+      expect(make(touch: true).lightGeometry, isTrue);
+      expect(make(touch: false).lightGeometry, isFalse);
+    });
+  });
+
+  group('nitidez en reposo', () {
+    test('la escala en reposo es 1 en todos los niveles', () {
+      for (final q in RenderQuality.values) {
+        final g = make(chosen: q);
+        g.markGesture(0);
+        g.updateScale(10);
+        expect(g.renderScale, 1.0, reason: q.name);
+        expect(g.dprFor(3), g.dprFor(3));
+      }
+    });
+
+    test('solo Baja baja la escala durante el gesto', () {
+      for (final q in RenderQuality.values) {
+        final g = make(chosen: q);
+        g.markGesture(10);
+        g.updateScale(10.1);
+        expect(g.renderScale, q == RenderQuality.low ? 0.6 : 1.0,
+            reason: q.name);
+      }
+    });
+
+    test('Baja vuelve a escala 1 al soltar y no baja en reposo', () {
+      final g = make(chosen: RenderQuality.low);
+      g.markGesture(5);
+      expect(g.updateScale(5.1), isTrue);
+      expect(g.renderScale, 0.6);
+      g.consumeSceneDirty();
+      g.rendered(5.1);
+      expect(g.shouldRender(5.2), isFalse);
+      expect(g.shouldRender(5.5), isTrue);
+      expect(g.updateScale(5.5), isTrue);
+      expect(g.renderScale, 1.0);
+    });
+
+    test('en escritorio el gesto no cambia la escala', () {
+      final g = make(touch: false, chosen: RenderQuality.low);
+      g.markGesture(5);
+      expect(g.updateScale(5.1), isFalse);
+      expect(g.renderScale, 1.0);
+    });
+
+    test('en Baja con cuadros lentos el gesto baja mas, el reposo no', () {
+      final g = make(chosen: RenderQuality.low);
+      expect(g.baseScale, 1.0);
+      final auto = make();
       var t = 0.0;
-      for (var i = 0; i < 500; i++) {
-        t += 1 / 60;
+      for (var i = 0; i < 200; i++) {
+        t += 0.066;
+        auto.rendered(t);
+      }
+      expect(auto.quality, RenderQuality.low);
+      t = run(auto, t, 200, 15);
+      expect(auto.baseScale, lessThan(1.0));
+      auto.updateScale(t + 100);
+      expect(auto.renderScale, 1.0);
+      auto.markGesture(t + 100);
+      auto.updateScale(t + 100.1);
+      expect(auto.renderScale, lessThan(0.6));
+    });
+  });
+
+  group('eleccion manual y Auto', () {
+    test('una eleccion manual no se adapta aunque los cuadros sean lentos',
+        () {
+      for (final q in RenderQuality.values) {
+        final g = make(chosen: q);
+        run(g, 0, 400, 10);
+        expect(g.quality, q, reason: q.name);
+      }
+    });
+
+    test('una eleccion manual no sube aunque sobren cuadros', () {
+      final g = make(chosen: RenderQuality.low);
+      run(g, 0, 1500, 60);
+      expect(g.quality, RenderQuality.low);
+      final m = make(chosen: RenderQuality.medium);
+      run(m, 0, 1500, 60);
+      expect(m.quality, RenderQuality.medium);
+    });
+
+    test('choose con un nivel apaga el gobernador y con null lo enciende', () {
+      final g = make(touch: false);
+      g.choose(RenderQuality.high);
+      run(g, 0, 400, 10);
+      expect(g.quality, RenderQuality.high);
+      g.choose(null);
+      expect(g.quality, RenderQuality.high);
+      run(g, 100, 100, 10);
+      expect(g.quality, RenderQuality.low);
+    });
+
+    test('Auto baja tras dos ventanas lentas', () {
+      final g = make(touch: false);
+      RenderQuality? seen;
+      g.onQuality = (q) => seen = q;
+      var t = run(g, 0, 20, 15);
+      expect(g.quality, RenderQuality.high);
+      run(g, t, 25, 15);
+      expect(g.quality, RenderQuality.low);
+      expect(seen, RenderQuality.low);
+      expect(g.fps, closeTo(15, 1));
+    });
+
+    test('un tiron aislado no baja la calidad', () {
+      final g = make(touch: false);
+      var t = 0.0;
+      for (var i = 0; i < 20; i++) {
+        t += i == 5 ? 0.2 : 0.016;
         g.rendered(t);
       }
+      run(g, t, 60, 62);
       expect(g.quality, RenderQuality.high);
     });
 
-    test('Auto en escritorio vuelve a alta', () {
+    test('las pausas sin cambios no cuentan como lentitud', () {
       final g = make(touch: false);
-      g.choose(RenderQuality.low);
-      g.choose(null);
+      run(g, 0, 100, 1);
       expect(g.quality, RenderQuality.high);
+    });
+
+    test('Auto en celular sube de Media a Alta tras varios segundos', () {
+      final g = make();
+      RenderQuality? seen;
+      g.onQuality = (q) => seen = q;
+      var t = run(g, 0, 300, 60);
+      expect(g.quality, RenderQuality.medium);
+      t = run(g, t, 100, 60);
+      expect(g.quality, RenderQuality.high);
+      expect(seen, RenderQuality.high);
+    });
+
+    test('Auto: un cuadro lento reinicia la cuenta para subir', () {
+      final g = make();
+      var t = 0.0;
+      for (var round = 0; round < 4; round++) {
+        t = run(g, t, 200, 60);
+        t = run(g, t, 20, 20);
+      }
+      expect(g.quality, isNot(RenderQuality.high));
+    });
+
+    test('Auto: tras bajar por lentitud no vuelve a subir', () {
+      final g = make();
+      var t = run(g, 0, 60, 15);
+      expect(g.quality, RenderQuality.low);
+      run(g, t, 3000, 60);
+      expect(g.quality, RenderQuality.low);
+    });
+
+    test('Auto en celular se vuelve a arrancar en Media', () {
+      final g = make(chosen: RenderQuality.high);
+      g.choose(null);
+      expect(g.quality, RenderQuality.medium);
     });
 
     test('cada cambio avisa una vez', () {
@@ -301,16 +267,34 @@ void main() {
       expect(g.quality, RenderQuality.low);
       g.choose(null);
       expect(g.quality, RenderQuality.low);
+      expect(g.needsReload(RenderQuality.high), isFalse);
+    });
+  });
+
+  group('recarga al cambiar geometria o antialias', () {
+    test('de Media a Alta pide recargar por el antialias', () {
+      final g = make(chosen: RenderQuality.medium);
+      expect(g.needsReload(RenderQuality.high), isTrue);
     });
 
-    test('la luz de relleno se apaga solo en baja', () {
-      final g = make(touch: false);
-      expect(g.fillLight, isTrue);
-      g.choose(RenderQuality.medium);
-      expect(g.fillLight, isTrue);
-      g.choose(RenderQuality.low);
-      expect(g.fillLight, isFalse);
+    test('de Alta a Media pide recargar', () {
+      expect(make(chosen: RenderQuality.high).needsReload(RenderQuality.medium),
+          isTrue);
+    });
+
+    test('de Media a Baja pide recargar por las piezas livianas', () {
+      expect(make(chosen: RenderQuality.medium).needsReload(RenderQuality.low),
+          isTrue);
+    });
+
+    test('repetir el nivel de arranque no recarga', () {
+      for (final q in RenderQuality.values) {
+        expect(make(chosen: q).needsReload(q), isFalse, reason: q.name);
+      }
+    });
+
+    test('Auto en celular desde Baja no recarga: ya tiene piezas livianas', () {
+      expect(make(chosen: RenderQuality.low).needsReload(null), isFalse);
     });
   });
 }
-

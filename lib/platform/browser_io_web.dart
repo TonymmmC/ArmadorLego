@@ -85,6 +85,13 @@ final class LocalSettingsStore implements SettingsStore {
   }
 }
 
+/// Recarga la pagina.
+void reloadPage() {
+  globalContext
+      .getProperty<JSObject>('location'.toJS)
+      .callMethod<JSAny?>('reload'.toJS);
+}
+
 /// Descarga `content` como archivo `.json`.
 void downloadText(String fileName, String content) {
   final options = JSObject()..['type'] = 'application/json'.toJS;

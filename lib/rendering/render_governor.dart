@@ -3,13 +3,14 @@ import 'dart:math' as math;
 /// Calidad de dibujo. Baja sola si los cuadros tardan demasiado. En celulares
 /// empieza en baja y sube una vez si sobran cuadros.
 enum RenderQuality {
-  /// Sombras y la densidad que el equipo soporte.
+  /// Densidad del equipo (tope 2), antialias, sombras y materiales completos.
   high,
 
-  /// Sombras y materiales simples, con menos densidad.
+  /// Densidad 1.5, geometria normal, sin sombras, nitida en reposo.
   medium,
 
-  /// Sin sombras, materiales simples y densidad 1: para celulares lentos.
+  /// Densidad 1, sin sombras, piezas livianas y menor escala durante el
+  /// gesto: para celulares lentos.
   low,
 }
 
@@ -20,12 +21,14 @@ enum RenderQuality {
 /// - Las sombras se recalculan solo cuando cambia la escena, no la cámara.
 /// - Mide el tiempo entre cuadros seguidos y baja la calidad si el promedio
 ///   se mantiene bajo [minFps].
-/// - En pantallas táctiles dibuja a menor escala mientras hay un gesto
-///   ([gestureScale]) y a escala completa al soltar. Si aun asi los cuadros
-///   son lentos, baja la escala base de a pasos.
-/// - En pantallas táctiles arranca en calidad baja y sube a alta solo tras
-///   [upSeconds] segundos de dibujo continuo sobre [upFps]. Si luego baja,
-///   no vuelve a subir: evita el vaivén.
+/// - En calidad baja, en pantallas táctiles, dibuja a menor escala mientras
+///   hay un gesto ([gestureScale]) y a escala completa al soltar. En reposo la
+///   escala es siempre 1. Si aun asi los cuadros son lentos, el gesto baja
+///   mas, de a pasos.
+/// - Solo Auto se adapta: arranca en media (alta en escritorio), baja si los
+///   cuadros son lentos y sube de a un nivel tras [upSeconds] segundos
+///   sobre [upFps]. Si baja, no vuelve a subir: evita el vaivén.
+/// - Una eleccion manual fija el nivel y apaga la medicion.
 final class RenderGovernor {
   RenderGovernor({
     required this.touchFirst,
@@ -34,17 +37,44 @@ final class RenderGovernor {
     this.upFps = 52,
     this.upSeconds = 6,
     RenderQuality? forced,
+    RenderQuality? chosen,
   })  : _urlLocked = forced != null,
-        _quality = forced ??
-            (touchFirst ? RenderQuality.low : RenderQuality.high),
-        _locked = forced != null,
-        lightGeometry = touchFirst || forced == RenderQuality.low;
+        _quality = forced ?? chosen ?? autoStart(touchFirst),
+        _locked = (forced ?? chosen) != null,
+        lightGeometry = geometryLight(forced ?? chosen, touchFirst),
+        antialias = antialiasFor(forced ?? chosen, touchFirst);
 
-  /// Celulares y tablets: menos densidad de píxeles y sin antialias.
+  /// Nivel con el que arranca Auto.
+  static RenderQuality autoStart(bool touchFirst) =>
+      touchFirst ? RenderQuality.medium : RenderQuality.high;
+
+  /// Si el nivel usa mallas livianas. `null` es Auto: en táctil arranca
+  /// liviano porque puede bajar y las mallas no se cambian en caliente.
+  static bool geometryLight(RenderQuality? choice, bool touchFirst) =>
+      choice == RenderQuality.low || (choice == null && touchFirst);
+
+  /// Si el nivel pide antialias: Alta, y Auto en escritorio. El contexto se
+  /// crea una vez y no se puede cambiar despues.
+  static bool antialiasFor(RenderQuality? choice, bool touchFirst) =>
+      choice == RenderQuality.high || (choice == null && !touchFirst);
+
+  /// Celulares y tablets: dedo como entrada principal.
   final bool touchFirst;
+
   /// Mallas de baja resolución. Se decide al arrancar: cambiar de malla con
   /// la escena armada obligaría a recargar todas las piezas.
   final bool lightGeometry;
+
+  /// Antialias del contexto. Se decide al crearlo.
+  final bool antialias;
+
+  /// Hay que recargar la página para aplicar `choice` (`null` es Auto): la
+  /// geometría o el antialias del arranque no coinciden con el nuevo nivel.
+  bool needsReload(RenderQuality? choice) =>
+      _urlLocked
+          ? false
+          : geometryLight(choice, touchFirst) != lightGeometry ||
+              antialiasFor(choice, touchFirst) != antialias;
   final double minFps;
   final double heartbeat;
 
@@ -54,7 +84,7 @@ final class RenderGovernor {
   /// Segundos de dibujo continuo sobre [upFps] antes de subir la calidad.
   final double upSeconds;
 
-  /// Escala de dibujo mientras hay un gesto en pantallas táctiles.
+  /// Escala de dibujo mientras hay un gesto en calidad baja, en táctil.
   static const double gestureScale = 0.6;
 
   /// Segundos sin gesto antes de volver a la escala completa.
@@ -76,9 +106,9 @@ final class RenderGovernor {
   void markGesture(double now) => _lastGesture = now;
 
   double _desiredScale(double now) {
-    if (!touchFirst) return 1;
-    final gesture = now - _lastGesture < gestureHold ? gestureScale : 1.0;
-    return _baseScale * gesture;
+    if (!touchFirst || _quality != RenderQuality.low) return 1;
+    if (now - _lastGesture >= gestureHold) return 1;
+    return gestureScale * _baseScale;
   }
 
   /// Aplica la escala que corresponde a `now`. True si cambió.
@@ -124,8 +154,8 @@ final class RenderGovernor {
   double dprFor(double deviceDpr) {
     final cap = switch (_quality) {
       RenderQuality.low => 1.0,
-      RenderQuality.medium => touchFirst ? 1.25 : 1.5,
-      RenderQuality.high => touchFirst ? 1.5 : 2.0,
+      RenderQuality.medium => 1.5,
+      RenderQuality.high => 2.0,
     };
     return math.max(_renderScale, math.min(deviceDpr, cap) * _renderScale);
   }
@@ -133,7 +163,7 @@ final class RenderGovernor {
   /// Tamaño del mapa de sombras. 0 = sin sombras.
   int get shadowMapSize => switch (_quality) {
         RenderQuality.low => 0,
-        RenderQuality.medium => 1024,
+        RenderQuality.medium => 0,
         RenderQuality.high => touchFirst ? 1024 : 2048,
       };
 
@@ -153,7 +183,7 @@ final class RenderGovernor {
       _locked = false;
       _demoted = false;
       _baseScale = 1;
-      _setIfChanged(touchFirst ? RenderQuality.low : RenderQuality.high);
+      _setIfChanged(autoStart(touchFirst));
       return;
     }
     _locked = true;
@@ -215,17 +245,23 @@ final class RenderGovernor {
       _lowWindow(seconds);
       return;
     }
-    _slowWindows = _fps < minFps ? _slowWindows + 1 : 0;
-    // Dos ventanas seguidas lentas: evita bajar por un tirón aislado.
-    if (_slowWindows >= 2) {
-      _slowWindows = 0;
-      _demoted = true;
-      _setQuality(RenderQuality.low);
+    if (_fps < minFps) {
+      _spareSeconds = 0;
+      _slowWindows++;
+      // Dos ventanas seguidas lentas: evita bajar por un tirón aislado.
+      if (_slowWindows >= 2) {
+        _slowWindows = 0;
+        _demoted = true;
+        _setQuality(RenderQuality.low);
+      }
+      return;
     }
+    _slowWindows = 0;
+    if (_quality == RenderQuality.medium) _climb(seconds);
   }
 
-  /// En calidad baja: baja la escala base si los cuadros siguen lentos y la
-  /// sube de a pasos cuando sobran, antes de pensar en subir la calidad.
+  /// En calidad baja: baja la escala del gesto si los cuadros siguen lentos y
+  /// la sube de a pasos cuando sobran, antes de pensar en subir la calidad.
   void _lowWindow(double seconds) {
     if (_fps < minFps) {
       _spareSeconds = 0;
@@ -255,7 +291,9 @@ final class RenderGovernor {
     if (_spareSeconds >= upSeconds) {
       _spareSeconds = 0;
       _slowWindows = 0;
-      _setQuality(RenderQuality.high);
+      _setQuality(_quality == RenderQuality.low
+          ? RenderQuality.medium
+          : RenderQuality.high);
     }
   }
 

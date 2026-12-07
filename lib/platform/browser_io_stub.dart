@@ -29,3 +29,6 @@ final class LocalSettingsStore implements SettingsStore {
   @override
   void write(String key, String value) => _values[key] = value;
 }
+
+/// Recarga la pagina. Fuera del navegador no hace nada.
+void reloadPage() {}

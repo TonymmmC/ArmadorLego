@@ -85,11 +85,12 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       _ => null,
     };
     _settings = AppSettings(LocalSettingsStore(), touchFirst: _touchFirst);
-    _governor = RenderGovernor(touchFirst: _touchFirst, forced: forced)
+    _governor = RenderGovernor(
+        touchFirst: _touchFirst,
+        forced: forced,
+        chosen: _qualityOf(_settings.quality))
       ..onQuality = _onQuality;
-    _governor.choose(_qualityOf(_settings.quality));
-    _settings.addListener(
-        () => _governor.choose(_qualityOf(_settings.quality)));
+    _settings.addListener(_onQualityChoice);
     _input = ViewportInput(_controller, _rig, isOverTrash: _isOverTrash);
     _input.touchMode.value = _touchFirst;
     _showHelp = !_touchFirst;
@@ -102,9 +103,8 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       onSetupComplete: () => setState(() {}),
       settings: three.Settings(
         clearColor: 0xF4F4F5,
-        // Un celular de densidad 3 dibuja 9 veces los pixeles: sin antialias
-        // y con la densidad limitada.
-        antialias: !_touchFirst,
+        // El antialias se fija al crear el contexto: lo pide la calidad Alta.
+        antialias: _governor.antialias,
         enableShadowMap: true,
         screenResolution: _governor.dprFor(
             WidgetsBinding.instance.platformDispatcher.views.first
@@ -112,6 +112,18 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       ),
     );
     _three.customRenderer = _renderIfNeeded;
+  }
+
+  /// Aplica la eleccion del menu. Si exige otra geometria o otro antialias
+  /// que los del arranque, guarda la construccion y recarga la pagina.
+  void _onQualityChoice() {
+    final choice = _qualityOf(_settings.quality);
+    if (_governor.needsReload(choice)) {
+      _autosave.flush();
+      reloadPage();
+      return;
+    }
+    _governor.choose(choice);
   }
 
   static RenderQuality? _qualityOf(QualityChoice choice) => switch (choice) {
@@ -161,8 +173,9 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       _nextStats = now + 0.5;
       final draw = _scene?.drawStats();
       _stats.value = 'FPS ${_governor.fps.round()}  '
-          'calidad ${_governor.quality.name}  '
+          'nivel ${_governor.quality.name}  '
           'dpr ${_three.dpr.toStringAsFixed(2)}  '
+          'aa ${_governor.antialias ? 'si' : 'no'}  '
           'escala ${_governor.renderScale.toStringAsFixed(2)}  '
           'piezas ${_controller.assembly.brickCount}'
           '${draw == null ? '' : '  llamadas ${draw.$1}  triangulos ${draw.$2}'}'
@@ -337,6 +350,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   @override
   void dispose() {
+    _settings.removeListener(_onQualityChoice);
     _autosave.dispose();
     _stats.dispose();
     _input.dispose();
