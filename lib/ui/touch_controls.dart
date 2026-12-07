@@ -436,18 +436,26 @@ final class _CompactBarState extends State<CompactBar> {
           ),
           ShadPopover(
             controller: _menu,
+            // Borde derecho con el boton: queda el margen de la barra.
+            anchor: const ShadAnchorAuto(
+              offset: Offset(0, 4),
+              followerAnchor: Alignment.topRight,
+              targetAnchor: Alignment.bottomRight,
+            ),
             popover: (context) => SizedBox(
               width: 240,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.78),
+                    maxHeight: MediaQuery.sizeOf(context).height - 96),
                 child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                 _item(
                   widget.soundEnabled.value
-                      ? LucideIcons.volumeX
-                      : LucideIcons.volume2,
-                  widget.soundEnabled.value ? 'Silenciar' : 'Activar sonido',
+                      ? LucideIcons.volume2
+                      : LucideIcons.volumeX,
+                  widget.soundEnabled.value
+                      ? 'Sonido activado'
+                      : 'Sonido desactivado',
                   () => widget.soundEnabled.value = !widget.soundEnabled.value,
                 ),
                 _item(LucideIcons.circleHelp, 'Controles', widget.onToggleHelp),

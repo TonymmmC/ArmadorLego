@@ -82,7 +82,7 @@ final class Toolbar extends StatelessWidget {
                   active: erasing.value),
               _action(
                   soundEnabled.value ? LucideIcons.volume2 : LucideIcons.volumeX,
-                  soundEnabled.value ? 'Silenciar' : 'Activar sonido',
+                  soundEnabled.value ? 'Sonido activado' : 'Sonido desactivado',
                   () => soundEnabled.value = !soundEnabled.value),
               _action(LucideIcons.circleHelp, 'Controles', onToggleHelp,
                   active: helpVisible),
