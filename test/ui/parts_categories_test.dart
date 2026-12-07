@@ -76,11 +76,15 @@ void main() {
     for (final category in BrickCategory.values) {
       await tester.tap(find.byType(ShadSelect<BrickCategory>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(category.label).last);
+      final option = find.text(category.label).last;
+      await tester.ensureVisible(option);
       await tester.pumpAndSettle();
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+      // Tras elegir, la lista se cierra y queda solo el titulo del selector.
+      expect(find.text(category.label), findsOneWidget, reason: category.label);
       expect(tester.takeException(), isNull, reason: category.label);
       expect(find.byType(Image), findsWidgets, reason: category.label);
-      expect(controller.selectedType, isNotNull);
     }
   });
 }

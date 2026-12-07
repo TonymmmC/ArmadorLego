@@ -55,9 +55,12 @@ final class BrickScene {
     _three.camera = three.PerspectiveCamera(
         42, _three.width / _three.height, 0.1, 400);
     _addLights();
-    await _parts.load([baseplatePart, baseplateTilePart]);
+    await _parts.load([_baseplatePartFor(_controller.baseSize)]);
     sync();
   }
+
+  static String _baseplatePartFor(int size) =>
+      size == 32 ? baseplatePart : baseplateTilePart;
 
   /// Carga bajo demanda las mallas que la escena pide y aun no tiene.
   /// Al terminar vuelve a sincronizar para dibujarlas.
@@ -74,7 +77,14 @@ final class BrickScene {
 
   /// Refleja el estado del controlador: crea, quita y reubica mallas.
   void sync() {
-    if (_builtBaseSize != _controller.baseSize) _buildBaseplate();
+    if (_builtBaseSize != _controller.baseSize) {
+      final part = _baseplatePartFor(_controller.baseSize);
+      if (_parts.has(part)) {
+        _buildBaseplate();
+      } else {
+        _parts.load([part]).then((_) => sync(), onError: (_) {});
+      }
+    }
     _syncFixed();
     final alive = <BrickId>{};
     final highlighted = _highlightedIds();
