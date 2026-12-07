@@ -469,15 +469,38 @@ final class ViewportInput {
     _reset();
   }
 
+  /// Rueda y touchpad. En web el pellizco llega como escala (ctrl + rueda) y
+  /// el deslizamiento de dos dedos como rueda con deltas finos.
   void onPointerSignal(PointerSignalEvent event) {
+    if (event is PointerScaleEvent) {
+      touchMode.value = false;
+      _zoomAtCursor(
+          TouchGestures.pinchScrollDelta(event.scale), event.localPosition);
+      return;
+    }
     if (event is! PointerScrollEvent) return;
     if (_wheelClaimed) {
       _wheelClaimed = false;
       return;
     }
     touchMode.value = false;
-    final pick = _pick(event.localPosition);
-    rig.zoomAt(event.scrollDelta.dy, pick?.point ?? scene?.rayAtHeight(0));
+    final delta = event.scrollDelta;
+    switch (TouchGestures.classifyScroll(event.kind,
+        shift: HardwareKeyboard.instance.isShiftPressed)) {
+      case WheelIntent.wheelZoom:
+        _zoomAtCursor(delta.dy, event.localPosition);
+      case WheelIntent.touchpadOrbit:
+        // El delta va contra el movimiento de los dedos: se invierte para
+        // que la escena siga a los dedos, como al arrastrar con el mouse.
+        rig.orbit(-delta.dx, -delta.dy);
+      case WheelIntent.touchpadPan:
+        rig.pan(-delta.dx, -delta.dy, viewport.height);
+    }
+  }
+
+  void _zoomAtCursor(double scrollDelta, Offset position) {
+    final pick = _pick(position);
+    rig.zoomAt(scrollDelta, pick?.point ?? scene?.rayAtHeight(0));
   }
 
   KeyEventResult onKey(FocusNode node, KeyEvent event) {

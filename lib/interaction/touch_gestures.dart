@@ -49,7 +49,22 @@ abstract final class TouchGestures {
     if (previous <= 0 || current <= 0) return 0;
     return math.log(previous / current) / _zoomSensitivity;
   }
+
+  /// Valor de rueda equivalente a un pellizco de touchpad. El navegador
+  /// entrega ctrl + rueda como escala: mayor que 1 acerca la camara.
+  static double pinchScrollDelta(double scale) => zoomScrollDelta(1, scale);
+
+  /// Que hace un evento de rueda. El motor web marca como `trackpad` los
+  /// deslizamientos de dos dedos (deltas finos y continuos). Todo lo demas,
+  /// incluido Firefox que no los distingue, se trata como rueda de mouse.
+  static WheelIntent classifyScroll(PointerDeviceKind kind,
+      {required bool shift}) {
+    if (kind != PointerDeviceKind.trackpad) return WheelIntent.wheelZoom;
+    return shift ? WheelIntent.touchpadPan : WheelIntent.touchpadOrbit;
+  }
 }
+
+enum WheelIntent { wheelZoom, touchpadOrbit, touchpadPan }
 
 enum PanelDragIntent { pending, spawn, scroll }
 
