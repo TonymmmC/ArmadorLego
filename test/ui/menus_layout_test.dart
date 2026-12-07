@@ -193,6 +193,8 @@ void main() {
           onImport: () {},
           onExport: () {},
           onExample: (_) {},
+          erasing: ValueNotifier(false),
+          onToggleErase: () {},
         ),
       ),
     ));

@@ -23,7 +23,13 @@ final class Toolbar extends StatelessWidget {
     this.onImportLdraw,
     this.onAddBuild,
     this.onBaseSize,
+    required this.erasing,
+    required this.onToggleErase,
   });
+
+  /// Modo Borrar: el clic en una pieza la quita.
+  final ValueNotifier<bool> erasing;
+  final VoidCallback onToggleErase;
 
   final AssemblyController controller;
   final ValueNotifier<bool> soundEnabled;
@@ -47,7 +53,7 @@ final class Toolbar extends StatelessWidget {
         onClaim: onClaim,
         padding: const EdgeInsets.all(6),
         child: ListenableBuilder(
-          listenable: Listenable.merge([controller, soundEnabled]),
+          listenable: Listenable.merge([controller, soundEnabled, erasing]),
           builder: (context, _) {
             return Row(mainAxisSize: MainAxisSize.min, children: [
               FileMenus(
@@ -65,6 +71,8 @@ final class Toolbar extends StatelessWidget {
                   controller.canUndo ? controller.undo : null),
               _action(LucideIcons.redo2, 'Rehacer  Ctrl+Y',
                   controller.canRedo ? controller.redo : null),
+              _action(LucideIcons.eraser, 'Borrar', onToggleErase,
+                  active: erasing.value),
               _action(
                   soundEnabled.value ? LucideIcons.volume2 : LucideIcons.volumeX,
                   soundEnabled.value ? 'Silenciar' : 'Activar sonido',

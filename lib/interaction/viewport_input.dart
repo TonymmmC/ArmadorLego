@@ -14,6 +14,7 @@ import 'touch_gestures.dart';
 enum _Mode {
   idle,
   pressingBrick,
+  erasePress,
   draggingBrick,
   orbiting,
   panning,
@@ -91,6 +92,22 @@ final class ViewportInput {
   /// True mientras dura la colocacion continua. La UI muestra la pista.
   final ValueNotifier<bool> stamping = ValueNotifier(false);
 
+  /// Modo Borrar: cada toque o clic quita la pieza tocada (con lo que tiene
+  /// encima). Arrastrar sigue girando la camara.
+  final ValueNotifier<bool> erasing = ValueNotifier(false);
+
+  /// Entra o sale del modo Borrar. Al entrar termina cualquier otro modo.
+  void toggleErase() {
+    if (erasing.value) {
+      erasing.value = false;
+      return;
+    }
+    stopStamping();
+    _controller.cancelDrag();
+    _deselect();
+    erasing.value = true;
+  }
+
   /// True mientras una construccion agregada espera lugar. El grupo sigue al
   /// cursor; un clic o `confirmAdding` lo fija, Esc lo cancela.
   final ValueNotifier<bool> adding = ValueNotifier(false);
@@ -107,6 +124,7 @@ final class ViewportInput {
   /// `spawnAxis` es el eje en que se saca la pieza del panel.
   void pickFromPanel(BrickType type,
       {bool touch = false, Axis spawnAxis = Axis.vertical}) {
+    erasing.value = false;
     _reclickedStampType =
         stamping.value && _controller.selectedType == type;
     if (_mode == _Mode.idle) _controller.cancelDrag();
@@ -126,6 +144,7 @@ final class ViewportInput {
     carrying.dispose();
     stamping.dispose();
     adding.dispose();
+    erasing.dispose();
   }
 
   /// La seleccion vive mientras `hovered` apunte a la misma pieza: deshacer,
@@ -173,6 +192,7 @@ final class ViewportInput {
   /// centro de la vista y sigue al cursor.
   void beginAdding() {
     if (_controller.drag == null) return;
+    erasing.value = false;
     stamping.value = false;
     adding.value = true;
     _lift = 0;
@@ -316,6 +336,11 @@ final class ViewportInput {
         if (_movedPastThreshold) _mode = _Mode.orbiting;
       case _Mode.panelPress:
         _resolvePanelPress();
+      case _Mode.erasePress:
+        if (_movedPastThreshold) {
+          _mode = _Mode.orbiting;
+          rig.orbit(_lastAt.dx - _downAt.dx, _lastAt.dy - _downAt.dy);
+        }
       case _Mode.pressingBrick:
         if (_movedPastThreshold) _startMove();
       case _Mode.draggingBrick:
@@ -356,6 +381,8 @@ final class ViewportInput {
         _stampAt(event.localPosition);
       case _Mode.panelPress:
         if (wasClick) _tapPanelPiece();
+      case _Mode.erasePress:
+        if (wasClick) _eraseBrick(_pressedId!);
       case _Mode.pressingBrick:
         if (_touch && wasClick) _select(_pressedId!);
       case _Mode.orbiting:
@@ -408,6 +435,7 @@ final class ViewportInput {
     } else if (key == LogicalKeyboardKey.enter && adding.value) {
       confirmAdding();
     } else if (key == LogicalKeyboardKey.escape) {
+      erasing.value = false;
       stopStamping();
       _controller.cancelDrag();
       _reset();
@@ -424,6 +452,16 @@ final class ViewportInput {
     final id = hit?.brickId;
     if (id == null) {
       _mode = _Mode.orbiting;
+      return;
+    }
+    if (erasing.value) {
+      // Una base de cientos de piezas no se borra de un toque.
+      if (_touch && _isBase(id)) {
+        _mode = _Mode.orbiting;
+        return;
+      }
+      _pressedId = id;
+      _mode = _Mode.erasePress;
       return;
     }
     // Con un dedo, una base de cientos de piezas no se toma: gira la camara.
@@ -759,6 +797,11 @@ final class ViewportInput {
     for (var i = 0; i < turns; i++) {
       _controller.rotateInPlace(hovered);
     }
+  }
+
+  void _eraseBrick(BrickId id) {
+    if (_controller.assembly.brickById(id) == null) return;
+    _controller.removeStack(id);
   }
 
   void _removeHovered() {

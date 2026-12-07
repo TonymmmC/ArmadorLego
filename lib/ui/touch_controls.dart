@@ -34,6 +34,7 @@ final class TouchActions extends StatelessWidget {
             input.stamping,
             input.adding,
             input.touchMode,
+            input.erasing,
           ]),
           builder: (context, _) {
             final idle = controller.drag == null;
@@ -50,6 +51,13 @@ final class TouchActions extends StatelessWidget {
                 icon: LucideIcons.redo2,
                 label: 'Rehacer',
                 onPressed: controller.canRedo && idle ? input.redo : null,
+              ),
+              const SizedBox(width: 8),
+              _LabeledButton(
+                icon: LucideIcons.eraser,
+                label: 'Borrar',
+                active: input.erasing.value,
+                onPressed: input.toggleErase,
               ),
               const Spacer(),
               if (adding) ...[
@@ -141,25 +149,26 @@ final class PieceBar extends StatelessWidget {
                 _CountChip(label),
                 const SizedBox(height: 12),
               ],
-              _RoundButton(
+              _LabeledButton(
                 icon: LucideIcons.locateFixed,
                 label: 'Centrar',
-                size: pieceBarButton,
+                stacked: true,
                 onPressed: onRecenter,
               ),
               if (showPiece) ...[
                 const SizedBox(height: 12),
-                _RoundButton(
+                _LabeledButton(
                   icon: LucideIcons.rotateCw,
                   label: 'Rotar',
-                  size: pieceBarButton,
+                  stacked: true,
                   onPressed: input.rotateCurrent,
                 ),
                 const SizedBox(height: 12),
-                _RoundButton(
+                _LabeledButton(
                   icon: LucideIcons.trash2,
                   label: 'Quitar',
-                  size: pieceBarButton,
+                  stacked: true,
+                  destructive: true,
                   onPressed: input.removeCurrent,
                 ),
               ],
@@ -167,6 +176,79 @@ final class PieceBar extends StatelessWidget {
           },
         ),
       );
+}
+
+/// Boton con icono y etiqueta corta. `stacked`: etiqueta bajo el icono, para
+/// la barra vertical; si no, en fila. `active` lo pinta como modo encendido.
+final class _LabeledButton extends StatelessWidget {
+  const _LabeledButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.stacked = false,
+    this.active = false,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool stacked;
+  final bool active;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final scheme = theme.colorScheme;
+    final fg = active
+        ? scheme.primaryForeground
+        : destructive
+            ? scheme.destructive
+            : scheme.foreground;
+    final text = theme.textTheme.small
+        .copyWith(color: fg, fontSize: 11, fontWeight: FontWeight.w600);
+    final content = stacked
+        ? Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 22, color: fg),
+            const SizedBox(height: 2),
+            Text(label, style: text, maxLines: 1),
+          ])
+        : Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 20, color: fg),
+            const SizedBox(width: 6),
+            Text(label, style: text.copyWith(fontSize: 13)),
+          ]);
+    final enabled = onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      selected: active,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPressed,
+        child: Container(
+          width: stacked ? pieceBarButton + 8 : null,
+          height: stacked ? pieceBarButton + 8 : _size,
+          padding: EdgeInsets.symmetric(horizontal: stacked ? 4 : 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? scheme.primary : scheme.card,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: scheme.border),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x1F000000),
+                  blurRadius: 10,
+                  offset: Offset(0, 3)),
+            ],
+          ),
+          child: content,
+        ),
+      ),
+    );
+  }
 }
 
 /// Contador de piezas tomadas: "5 piezas".
@@ -203,15 +285,11 @@ final class _CountChip extends StatelessWidget {
 
 final class _RoundButton extends StatelessWidget {
   const _RoundButton(
-      {required this.icon,
-      required this.label,
-      required this.onPressed,
-      this.size = _size});
+      {required this.icon, required this.label, required this.onPressed});
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -228,9 +306,9 @@ final class _RoundButton extends StatelessWidget {
           ],
         ),
         child: ShadIconButton.outline(
-          width: size,
-          height: size,
-          iconSize: size > _size ? 24 : 20,
+          width: _size,
+          height: _size,
+          iconSize: 20,
           backgroundColor: scheme.card,
           icon: Icon(icon),
           onPressed: onPressed,
@@ -386,5 +464,56 @@ final class _CompactBarState extends State<CompactBar> {
           onPressed();
         },
         child: Text(label),
+      );
+}
+
+/// Aviso de modo activo, arriba a la izquierda: "Borrar" con una goma y una
+/// salida. Visible solo mientras el modo esta encendido.
+final class ModeChip extends StatelessWidget {
+  const ModeChip({super.key, required this.input});
+
+  final ViewportInput input;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => input.claimUi(),
+        child: ValueListenableBuilder<bool>(
+          valueListenable: input.erasing,
+          builder: (context, erasing, _) {
+            if (!erasing) return const SizedBox.shrink();
+            final theme = ShadTheme.of(context);
+            final scheme = theme.colorScheme;
+            return GestureDetector(
+              onTap: input.toggleErase,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.destructive,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 3)),
+                  ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(LucideIcons.eraser,
+                        size: 18, color: scheme.destructiveForeground),
+                    const SizedBox(width: 6),
+                    Text('Borrar',
+                        style: theme.textTheme.small.copyWith(
+                            color: scheme.destructiveForeground,
+                            fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 6),
+                    Icon(LucideIcons.x,
+                        size: 16, color: scheme.destructiveForeground),
+                  ]),
+                ),
+              ),
+            );
+          },
+        ),
       );
 }

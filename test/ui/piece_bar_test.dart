@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+bool isButton(Widget w) => w is Semantics && (w.properties.button ?? false);
+
 void main() {
   late AssemblyController controller;
   late ViewportInput input;
@@ -49,7 +51,7 @@ void main() {
     input.touchMode.value = true;
     await pump(tester);
     expect(find.byIcon(LucideIcons.locateFixed), findsOneWidget);
-    expect(find.byType(ShadIconButton), findsOneWidget);
+    expect(find.byWidgetPredicate(isButton), findsOneWidget);
   });
 
   testWidgets('con una pieza tomada hay centrar, rotar y quitar de 56 px o mas',
@@ -57,7 +59,7 @@ void main() {
     input.touchMode.value = true;
     controller.beginSpawn(silent: true);
     await pump(tester);
-    final buttons = find.byType(ShadIconButton);
+    final buttons = find.byWidgetPredicate(isButton);
     expect(buttons, findsNWidgets(3));
     for (final element in buttons.evaluate()) {
       final size = tester.getSize(find.byWidget(element.widget));
@@ -67,11 +69,20 @@ void main() {
     }
   });
 
+  testWidgets('Quitar y Rotar llevan icono y etiqueta', (tester) async {
+    input.touchMode.value = true;
+    controller.beginSpawn(silent: true);
+    await pump(tester);
+    expect(find.text('Quitar'), findsOneWidget);
+    expect(find.text('Rotar'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.trash2), findsOneWidget);
+  });
+
   testWidgets('con el mouse la barra no se muestra', (tester) async {
     input.touchMode.value = false;
     controller.beginSpawn(silent: true);
     await pump(tester);
-    expect(find.byType(ShadIconButton), findsNothing);
+    expect(find.byWidgetPredicate(isButton), findsNothing);
   });
 
   testWidgets('Centrar llama a la accion', (tester) async {

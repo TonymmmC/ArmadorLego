@@ -379,6 +379,11 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   List<Widget> _layers() => [
         Positioned.fill(child: _three.build()),
+        Positioned(
+          left: 12,
+          top: 12 + MediaQuery.paddingOf(context).top,
+          child: ModeChip(input: _input),
+        ),
         // Barra de pieza al pulgar: borde derecho, bajo la mitad de la altura.
         Positioned(
           right: 12,
@@ -553,6 +558,8 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onAddBuild: _addBuild,
             onBaseSize: _setBaseSize,
             onToggleHelp: () => setState(() => _showHelp = !_showHelp),
+            erasing: _input.erasing,
+            onToggleErase: _input.toggleErase,
           ),
         ),
         Positioned(
