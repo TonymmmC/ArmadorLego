@@ -73,12 +73,12 @@ void downloadText(String fileName, String content) {
 
 /// Abre el selector de archivos y devuelve el texto elegido, o null si se
 /// cancela.
-Future<String?> pickTextFile() {
+Future<String?> pickTextFile({String accept = '.json,application/json'}) {
   final completer = Completer<String?>();
   final input =
       _document.callMethod<JSObject>('createElement'.toJS, 'input'.toJS)
         ..['type'] = 'file'.toJS
-        ..['accept'] = '.json,application/json'.toJS;
+        ..['accept'] = accept.toJS;
   input.callMethod<JSAny?>('addEventListener'.toJS, 'cancel'.toJS,
       ((JSAny _) {
     if (!completer.isCompleted) completer.complete(null);

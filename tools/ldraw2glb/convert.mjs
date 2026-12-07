@@ -91,6 +91,16 @@ async function convert(id) {
     for (let i = 1; i < raw.length; i += 3) if (raw[i] > 0) raw[i] *= 2;
   }
 
+  // Caja en coordenadas LDraw: sirve para importar modelos (origins.json).
+  let xMin = Infinity, xMax = -Infinity, zMin = Infinity, zMax = -Infinity;
+  for (let i = 0; i < raw.length; i += 3) {
+    if (raw[i] < xMin) xMin = raw[i];
+    if (raw[i] > xMax) xMax = raw[i];
+    if (raw[i + 2] < zMin) zMin = raw[i + 2];
+    if (raw[i + 2] > zMax) zMax = raw[i + 2];
+  }
+  const origin = { cx: (xMin + xMax) / 2, cz: (zMin + zMax) / 2 };
+
   // Raw LDU: y points down, body spans y in [0, h], studs at negative y.
   // Target: y_up = (yMax - y) / 20 puts body bottom at 0. Map (x, y, z) -> (x, -y, -z):
   // a 180 degree rotation about X, det +1, so winding is preserved.
@@ -130,18 +140,24 @@ async function convert(id) {
   );
   const outFile = path.join(OUT, `${id}.glb`);
   await mkdir(OUT, { recursive: true });
-  await writeFile(outFile, Buffer.from(glb));
-  return { id, outFile, flipped, tris: pos.length / 9, bbox: smooth.boundingBox };
+  if (!process.env.ORIGINS_ONLY) await writeFile(outFile, Buffer.from(glb));
+  return { id, outFile, flipped, tris: pos.length / 9, bbox: smooth.boundingBox,
+    origin: { ...origin, yb: yMax, w: xMax - xMin, d: zMax - zMin } };
 }
 
 const results = [];
+const origins = {};
 for (const id of ids) {
   try {
     const r = await convert(id);
     results.push(r);
+    origins[r.id] = r.origin;
     console.log(`OK ${r.id} -> ${r.outFile} tris=${r.tris} flippedWinding=${r.flipped}`);
   } catch (e) {
     console.error(`FAIL ${id}: ${e.message}`);
     process.exitCode = 1;
   }
 }
+// Origen LDraw de cada pieza: centro de la huella y plano inferior, en LDU.
+// ORIGINS=ruta.json lo guarda.
+if (process.env.ORIGINS) await writeFile(process.env.ORIGINS, JSON.stringify(origins, null, 1));

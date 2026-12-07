@@ -1,3 +1,4 @@
+import 'fixed_piece.dart';
 import 'grid.dart';
 import 'placed_brick.dart';
 
@@ -5,13 +6,29 @@ import 'placed_brick.dart';
 ///
 /// Un solo tipo cubre colocar, quitar y mover, y su inverso es el deshacer.
 final class BuildEdit {
-  const BuildEdit({this.removed = const [], this.added = const []});
+  const BuildEdit({
+    this.removed = const [],
+    this.added = const [],
+    this.removedFixed = const [],
+    this.addedFixed = const [],
+  });
 
   final List<PlacedBrick> removed;
   final List<PlacedBrick> added;
+  final List<FixedPiece> removedFixed;
+  final List<FixedPiece> addedFixed;
 
-  BuildEdit get inverse => BuildEdit(removed: added, added: removed);
-  bool get isEmpty => removed.isEmpty && added.isEmpty;
+  BuildEdit get inverse => BuildEdit(
+        removed: added,
+        added: removed,
+        removedFixed: addedFixed,
+        addedFixed: removedFixed,
+      );
+  bool get isEmpty =>
+      removed.isEmpty &&
+      added.isEmpty &&
+      removedFixed.isEmpty &&
+      addedFixed.isEmpty;
 }
 
 /// Tamanos de placa base. El lado se cuenta en studs.
@@ -32,7 +49,15 @@ final class Assembly {
   /// Cambia al elegir otro tamano de base.
   GridBox baseplate;
   final Map<BrickId, PlacedBrick> _bricks = {};
+  final List<FixedPiece> _fixed = [];
   BrickId _nextId = 1;
+
+  /// Piezas fuera de la cuadricula (importadas). No colisionan ni encajan.
+  List<FixedPiece> get fixed => List.unmodifiable(_fixed);
+
+  /// Sube con cada cambio de las piezas fijas; la escena lo compara.
+  int get fixedVersion => _fixedVersion;
+  int _fixedVersion = 0;
 
   Iterable<PlacedBrick> get bricks => _bricks.values;
   int get brickCount => _bricks.length;
@@ -48,6 +73,14 @@ final class Assembly {
     for (final brick in edit.added) {
       _bricks[brick.id] = brick;
     }
+    if (edit.removedFixed.isNotEmpty || edit.addedFixed.isNotEmpty) {
+      _fixedVersion++;
+    }
+    if (edit.removedFixed.isNotEmpty) {
+      final gone = Set<FixedPiece>.identity()..addAll(edit.removedFixed);
+      _fixed.removeWhere(gone.contains);
+    }
+    _fixed.addAll(edit.addedFixed);
   }
 
   bool collides(PlacedBrick candidate, Set<BrickId> ignored) => _others(

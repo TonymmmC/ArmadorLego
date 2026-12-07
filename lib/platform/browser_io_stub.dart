@@ -16,4 +16,4 @@ final class LocalBuildStore implements BuildStore {
 
 void downloadText(String fileName, String content) {}
 
-Future<String?> pickTextFile() async => null;
+Future<String?> pickTextFile({String accept = ''}) async => null;

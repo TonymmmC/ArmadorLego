@@ -5,6 +5,8 @@ import 'package:vector_math/vector_math_64.dart' as vm;
 
 import '../application/assembly_controller.dart';
 import '../domain/brick_catalog.dart';
+import '../domain/fixed_piece.dart';
+import '../domain/ldraw_origins.dart';
 import '../domain/grid.dart';
 import '../domain/placed_brick.dart';
 import 'part_library.dart';
@@ -41,6 +43,8 @@ final class BrickScene {
   final List<three.Mesh> _baseplate = [];
   three.DirectionalLight? _sun;
   int _builtBaseSize = 0;
+  final List<three.Mesh> _fixedMeshes = [];
+  int _fixedVersion = -1;
 
   three.Scene get _scene => _three.scene;
   three.Camera get _camera => _three.camera;
@@ -67,6 +71,7 @@ final class BrickScene {
   /// Refleja el estado del controlador: crea, quita y reubica mallas.
   void sync() {
     if (_builtBaseSize != _controller.baseSize) _buildBaseplate();
+    _syncFixed();
     final alive = <BrickId>{};
     final highlighted = _highlightedIds();
     for (final brick in _controller.sceneBricks) {
@@ -139,6 +144,65 @@ final class BrickScene {
     final fill = three.DirectionalLight(0xDDE6FF, 0.35);
     fill.position.setValues(-12, 8, -14);
     _scene.add(fill);
+  }
+
+  /// Piezas fuera de la cuadricula: se redibujan solo si cambiaron.
+  void _syncFixed() {
+    final assembly = _controller.assembly;
+    if (assembly.fixedVersion == _fixedVersion) return;
+    _fixedVersion = assembly.fixedVersion;
+    for (final mesh in _fixedMeshes) {
+      mesh.removeFromParent();
+    }
+    _fixedMeshes.clear();
+    for (final piece in assembly.fixed) {
+      final mesh = _fixedMesh(piece);
+      _fixedMeshes.add(mesh);
+      _scene.add(mesh);
+    }
+  }
+
+  /// Pose LDraw (LDU, y abajo) a mundo (studs, y arriba): el mundo es el
+  /// LDraw girado 180 grados sobre x, igual que las mallas convertidas.
+  three.Mesh _fixedMesh(FixedPiece piece) {
+    final type = piece.type;
+    final three.BufferGeometry geometry;
+    // Origen de la malla en coordenadas LDraw de la pieza.
+    final double ox, oy, oz;
+    if (type != null) {
+      final o = ldrawOrigins[type.id];
+      final bottom = o?.$3 ?? type.heightPlates * 8.0;
+      ox = type.meshAtOrigin ? 0 : (o?.$1 ?? 0);
+      oz = type.meshAtOrigin ? 0 : (o?.$2 ?? 0);
+      oy = bottom;
+      geometry = _parts.geometryOf(type);
+    } else {
+      final (w, h, d) = piece.boxSize!;
+      (ox, oy, oz) = piece.boxCenter;
+      geometry = three.BoxGeometry(w / 20, h / 20, d / 20);
+    }
+    final m = piece.pose;
+    // M * o
+    final mox = m[3] * ox + m[4] * oy + m[5] * oz;
+    final moy = m[6] * ox + m[7] * oy + m[8] * oz;
+    final moz = m[9] * ox + m[10] * oy + m[11] * oz;
+    final tx = (m[0] + mox) / 20;
+    final ty = -(m[1] + moy) / 20;
+    final tz = -(m[2] + moz) / 20;
+    // S * M * S
+    final mesh = three.Mesh(
+        geometry, _materials.of(piece.color.rgb, BrickLook.normal));
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.setValues(
+      m[3], -m[4], -m[5], tx,
+      -m[6], m[7], m[8], ty,
+      -m[9], m[10], m[11], tz,
+      0, 0, 0, 1,
+    );
+    mesh
+      ..castShadow = true
+      ..receiveShadow = true;
+    return mesh;
   }
 
   /// 32: la placa 3811. 48: tres por tres placas de 16.

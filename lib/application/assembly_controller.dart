@@ -5,7 +5,9 @@ import '../domain/brick_catalog.dart';
 import '../domain/build_codec.dart';
 import '../domain/drag_group.dart';
 import '../domain/edit_history.dart';
+import '../domain/fixed_piece.dart';
 import '../domain/grid.dart';
+import '../domain/ldraw_import.dart';
 import '../domain/placed_brick.dart';
 import '../domain/placement_solver.dart';
 
@@ -186,14 +188,16 @@ final class AssemblyController extends ChangeNotifier {
   }
 
   void clearAll() {
-    _commit(BuildEdit(removed: assembly.bricks.toList()));
+    _commit(BuildEdit(
+        removed: assembly.bricks.toList(), removedFixed: assembly.fixed));
     _hovered = null;
     _emit(AssemblyEvent.removed);
     notifyListeners();
   }
 
   /// Serializa la construccion actual en el formato versionado.
-  String exportJson() => BuildCodec.encode(assembly.bricks, baseSize: _baseSize);
+  String exportJson() => BuildCodec.encode(assembly.bricks,
+      baseSize: _baseSize, fixed: assembly.fixed);
 
   /// Cambia el tamano de la placa base. Al achicar, quita las piezas que
   /// quedan fuera con lo que tienen encima. El historial se descarta: sus
@@ -225,6 +229,20 @@ final class AssemblyController extends ChangeNotifier {
   void loadJson(String source, {bool undoable = true}) {
     final size = BuildCodec.readBaseSize(source);
     final loaded = BuildCodec.decode(source, baseplate: BasePlates.box(size));
+    _replaceAll(size, loaded, BuildCodec.readFixed(source), undoable: undoable);
+  }
+
+  /// Reemplaza la construccion por un modelo LDraw (`.ldr` o `.mpd`).
+  /// Las piezas que caen en la cuadricula son piezas normales; el resto
+  /// queda como pieza fija. Lanza [LdrawFormatException] si no se puede leer.
+  LdrawImport importLdraw(String source) {
+    final result = LdrawImporter.import(source);
+    _replaceAll(result.baseSize, result.bricks, result.fixed, undoable: true);
+    return result;
+  }
+
+  void _replaceAll(int size, List<PlacedBrick> loaded, List<FixedPiece> fixed,
+      {required bool undoable}) {
     final fresh = [
       for (final brick in loaded)
         PlacedBrick(
@@ -237,7 +255,12 @@ final class AssemblyController extends ChangeNotifier {
     ];
     _drag = null;
     _hovered = null;
-    final edit = BuildEdit(removed: assembly.bricks.toList(), added: fresh);
+    final edit = BuildEdit(
+      removed: assembly.bricks.toList(),
+      added: fresh,
+      removedFixed: assembly.fixed,
+      addedFixed: fixed,
+    );
     if (size != _baseSize) {
       // Otra placa: el historial anterior ya no vale.
       assembly.baseplate = BasePlates.box(size);

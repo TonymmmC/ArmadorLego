@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'assembly.dart';
 import 'brick_catalog.dart';
+import 'fixed_piece.dart';
 import 'grid.dart';
 import 'placed_brick.dart';
 
@@ -23,6 +24,9 @@ final class BuildFormatException implements Exception {
 /// ```
 ///
 /// `base` es opcional: lado de la placa base en studs (32 si falta, 48).
+/// `fixed` es opcional: piezas fuera de la cuadricula de un modelo importado,
+/// `{"part":"3001","color":4,"m":[x,y,z,a,b,c,d,e,f,g,h,i]}` en LDU, o una
+/// caja gris `{"box":[ancho,alto,fondo,cx,cy,cz],"color":71,"m":[...]}`.
 ///
 /// `part` es el id del catalogo (numero LDraw), `color` el codigo LDraw,
 /// `x` y `z` van en medios studs, `y` en plates y `turns` en cuartos de
@@ -35,7 +39,8 @@ abstract final class BuildCodec {
 
   /// Una pieza por linea: legible y con diffs utiles en el repositorio.
   static String encode(Iterable<PlacedBrick> bricks,
-      {int baseSize = BasePlates.defaultSize}) {
+      {int baseSize = BasePlates.defaultSize,
+      Iterable<FixedPiece> fixed = const []}) {
     final sorted = bricks.toList()
       ..sort((a, b) {
         final byY = a.origin.y.compareTo(b.origin.y);
@@ -57,7 +62,77 @@ abstract final class BuildCodec {
         }),
     ];
     final base = baseSize == BasePlates.defaultSize ? '' : '"base":$baseSize,';
-    return '{"version":$version,$base"bricks":[\n${lines.join(',\n')}\n]}';
+    final fixedLines = [for (final piece in fixed) jsonEncode(_fixedToJson(piece))];
+    final tail = fixedLines.isEmpty
+        ? ''
+        : ',"fixed":[\n${fixedLines.join(',\n')}\n]';
+    return '{"version":$version,$base"bricks":[\n${lines.join(',\n')}\n]$tail}';
+  }
+
+  static Map<String, Object> _fixedToJson(FixedPiece piece) {
+    double r(double v) => double.parse(v.toStringAsFixed(2));
+    final box = piece.boxSize;
+    final c = piece.boxCenter;
+    return {
+      if (piece.type != null) 'part': piece.type!.id,
+      if (box != null)
+        'box': [box.$1, box.$2, box.$3, c.$1, c.$2, c.$3].map(r).toList(),
+      'color': piece.color.ldrawCode,
+      'm': piece.pose.map(r).toList(),
+    };
+  }
+
+  /// Piezas fijas del texto. Lista vacia si no declara ninguna.
+  static List<FixedPiece> readFixed(String source) {
+    final Object? root;
+    try {
+      root = jsonDecode(source);
+    } on FormatException {
+      throw const BuildFormatException('Archivo no válido');
+    }
+    final list = root is Map<String, dynamic> ? root['fixed'] : null;
+    if (list == null) return const [];
+    if (list is! List<dynamic> || list.length > maxBricks) {
+      throw const BuildFormatException('Archivo no válido');
+    }
+    return [for (final raw in list) _readFixed(raw)];
+  }
+
+  static FixedPiece _readFixed(Object? raw) {
+    if (raw is! Map<String, dynamic>) {
+      throw const BuildFormatException('Archivo no válido');
+    }
+    final m = raw['m'];
+    final colorCode = raw['color'];
+    if (m is! List<dynamic> ||
+        m.length != 12 ||
+        m.any((v) => v is! num) ||
+        colorCode is! int) {
+      throw const BuildFormatException('Archivo no válido');
+    }
+    final color =
+        BrickPalette.all.where((c) => c.ldrawCode == colorCode).firstOrNull;
+    if (color == null) {
+      throw BuildFormatException('Color desconocido: $colorCode');
+    }
+    final pose = [for (final v in m) (v as num).toDouble()];
+    final part = raw['part'];
+    if (part != null) {
+      final type = BrickCatalog.all.where((t) => t.id == part).firstOrNull;
+      if (type == null) throw BuildFormatException('Pieza desconocida: $part');
+      return FixedPiece(type: type, color: color, pose: pose);
+    }
+    final box = raw['box'];
+    if (box is! List<dynamic> || box.length != 6 || box.any((v) => v is! num)) {
+      throw const BuildFormatException('Archivo no válido');
+    }
+    final b = [for (final v in box) (v as num).toDouble()];
+    return FixedPiece(
+      color: color,
+      pose: pose,
+      boxSize: (b[0], b[1], b[2]),
+      boxCenter: (b[3], b[4], b[5]),
+    );
   }
 
   /// Lado de la placa base declarado en el texto, sin validar las piezas.

@@ -13,6 +13,7 @@ import '../application/example_models.dart';
 import '../audio/sound_effects.dart';
 import '../domain/build_codec.dart';
 import '../domain/grid.dart';
+import '../domain/ldraw_import.dart';
 import '../interaction/camera_rig.dart';
 import '../interaction/viewport_input.dart';
 import '../platform/browser_io.dart';
@@ -104,7 +105,12 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   /// Centra la camara en la construccion y aleja lo justo para verla entera.
   void _frameBuild() {
     final bricks = _controller.assembly.bricks.toList();
-    if (bricks.isEmpty) return;
+    if (bricks.isEmpty) {
+      if (_controller.assembly.fixed.isNotEmpty) {
+        _rig.frame(vm.Vector3.zero(), _controller.baseSize * 1.4 + 6);
+      }
+      return;
+    }
     final lo = vm.Vector3(1e9, 1e9, 1e9);
     final hi = vm.Vector3(-1e9, -1e9, -1e9);
     for (final box in bricks.map((brick) => brick.bounds)) {
@@ -162,7 +168,23 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   }
 
   Future<void> _importLdraw() async {
-    // Se completa en la fase de importacion LDraw.
+    final text = await pickTextFile(accept: '.ldr,.mpd,.dat,.txt');
+    if (text == null || !mounted) return;
+    _input.stopStamping();
+    try {
+      final result = _controller.importLdraw(text);
+      _rig.frame(vm.Vector3.zero(), result.baseSize * 1.4 + 6);
+      final omitted = result.placeholders;
+      ShadToaster.of(context).show(ShadToast(
+        title: const Text('Modelo importado'),
+        description: Text(omitted == 0
+            ? '${result.total} piezas'
+            : '${result.total} piezas, $omitted omitidas'),
+        alignment: Alignment.topCenter,
+      ));
+    } on LdrawFormatException catch (error) {
+      _toast('No se pudo importar', error.message);
+    }
   }
 
   void _newBuild() {

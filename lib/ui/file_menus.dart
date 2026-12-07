@@ -40,7 +40,8 @@ final class FileMenus extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
-          final hasBricks = controller.assembly.brickCount > 0;
+          final hasBricks = controller.assembly.brickCount > 0 ||
+              controller.assembly.fixed.isNotEmpty;
           final itemHeight = size > 32 ? 44.0 : null;
           Widget item(IconData icon, String label, VoidCallback onPressed,
                   {bool enabled = true, bool checked = false}) =>
