@@ -175,12 +175,13 @@ void main() {
     for (final model in ExampleModel.all) {
       test('${model.name}: cada pieza encaja segun el solver', () {
         final source = File(model.asset).readAsStringSync();
-        final bricks = BuildCodec.decode(source, baseplate: _baseplate);
+        final plate = BasePlates.box(BuildCodec.readBaseSize(source));
+        final bricks = BuildCodec.decode(source, baseplate: plate);
         expect(bricks.length, greaterThan(20));
 
         // Se arma en el orden del archivo: cada pieza debe quedar donde esta
         // (sin subir ni caer) y ser valida.
-        final assembly = Assembly(baseplate: _baseplate);
+        final assembly = Assembly(baseplate: plate);
         final solver = PlacementSolver(assembly);
         final ordered = [...bricks]..sort((a, b) => a.origin.y.compareTo(b.origin.y));
         for (final brick in ordered) {

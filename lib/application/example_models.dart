@@ -10,5 +10,7 @@ final class ExampleModel {
   static const List<ExampleModel> all = [
     ExampleModel('avion', 'Avión', 'assets/models/avion.json'),
     ExampleModel('casa', 'Casa', 'assets/models/casa.json'),
+    ExampleModel('auto', 'Auto', 'assets/models/auto.json'),
+    ExampleModel('ciudad', 'Ciudad', 'assets/models/ciudad.json'),
   ];
 }
