@@ -82,6 +82,7 @@ void main() {
   }
 
   double distanceAfterSettling() {
+    input.flush();
     rig.update(10);
     return rig.distance;
   }
@@ -129,6 +130,7 @@ void main() {
     final start = distanceAfterSettling();
     input.onPointerMove(_move(1, const Offset(150, 500)));
     input.onPointerMove(_move(2, const Offset(250, 500)));
+    input.flush();
     rig.update(10);
     expect(rig.distance, closeTo(start, 1e-6));
     expect((rig.target - before).length, greaterThan(0.1));
@@ -164,6 +166,7 @@ void main() {
     input.onPointerDown(_down(2, const Offset(250, 100)));
     input.onPointerMove(_move(1, const Offset(120, 100)));
     input.onPointerMove(_move(2, const Offset(280, 100)));
+    input.flush();
     rig.update(10);
     final eye = rig.eye;
     final target = rig.target;
@@ -171,6 +174,7 @@ void main() {
     // El dedo que queda se mueve sobre la pieza: nada ocurre.
     input.onPointerMove(_move(2, const Offset(200, 400)));
     input.onPointerMove(_move(2, const Offset(210, 420)));
+    input.flush();
     input.flush();
     rig.update(10);
     expect(controller.drag, isNull);
@@ -190,6 +194,7 @@ void main() {
     final target = rig.target;
     input.onPointerDown(_down(3, const Offset(260, 400)));
     expect(distanceAfterSettling(), closeTo(start, 1e-9));
+    input.flush();
     rig.update(10);
     expect((rig.target - target).length, lessThan(1e-9));
     input.onPointerMove(_move(3, const Offset(340, 400)));
@@ -212,6 +217,7 @@ void main() {
     input.onPointerMove(_move(1, const Offset(160, 100),
         delta: const Offset(60, 0)));
     input.onPointerUp(_up(1, const Offset(160, 100)));
+    input.flush();
     rig.update(10);
     expect((rig.eye - before).length, greaterThan(0.1));
     // El siguiente toque vuelve a funcionar.

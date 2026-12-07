@@ -27,7 +27,8 @@ void main() {
     await tester.pumpWidget(ShadApp(
       home: Align(
         alignment: Alignment.centerRight,
-        child: PieceBar(controller: controller, input: input),
+        child: PieceBar(
+            controller: controller, input: input, onRecenter: () {}),
       ),
     ));
     await tester.pumpAndSettle();
@@ -42,19 +43,21 @@ void main() {
     expect(v(true, true, true), isFalse);
   });
 
-  testWidgets('sin pieza tomada no hay botones', (tester) async {
+  testWidgets('sin pieza tomada solo queda el boton de centrar',
+      (tester) async {
     input.touchMode.value = true;
     await pump(tester);
-    expect(find.byType(ShadIconButton), findsNothing);
+    expect(find.byIcon(LucideIcons.locateFixed), findsOneWidget);
+    expect(find.byType(ShadIconButton), findsOneWidget);
   });
 
-  testWidgets('con una pieza tomada hay rotar y quitar de 56 px o mas',
+  testWidgets('con una pieza tomada hay centrar, rotar y quitar de 56 px o mas',
       (tester) async {
     input.touchMode.value = true;
     controller.beginSpawn(silent: true);
     await pump(tester);
     final buttons = find.byType(ShadIconButton);
-    expect(buttons, findsNWidgets(2));
+    expect(buttons, findsNWidgets(3));
     for (final element in buttons.evaluate()) {
       final size = tester.getSize(find.byWidget(element.widget));
       expect(size.width, greaterThanOrEqualTo(48));
@@ -68,5 +71,22 @@ void main() {
     controller.beginSpawn(silent: true);
     await pump(tester);
     expect(find.byType(ShadIconButton), findsNothing);
+  });
+
+  testWidgets('Centrar llama a la accion', (tester) async {
+    input.touchMode.value = true;
+    var calls = 0;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ShadApp(
+      home: Align(
+        alignment: Alignment.centerRight,
+        child: PieceBar(
+            controller: controller, input: input, onRecenter: () => calls++),
+      ),
+    ));
+    await tester.tap(find.byIcon(LucideIcons.locateFixed));
+    expect(calls, 1);
   });
 }

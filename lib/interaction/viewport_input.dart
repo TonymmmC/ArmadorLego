@@ -65,12 +65,14 @@ final class ViewportInput {
   bool _uiClaimed = false;
   bool _dragPending = false;
   bool _hoverPending = false;
+  bool _pinchPending = false;
   vm.Vector3? _pinchAnchor;
 
   // Estado tactil.
   final Map<int, Offset> _touches = {};
   List<int> _pinchIds = const [];
   PinchTracker? _pinch;
+  PinchFilter _pinchFilter = PinchFilter();
   bool _touch = false;
   double _lift = 0;
   BrickType? _pendingType;
@@ -241,6 +243,7 @@ final class ViewportInput {
     _pinchIds = _touches.keys.toList();
     final a = _touches[_pinchIds[0]]!, b = _touches[_pinchIds[1]]!;
     _pinch = PinchTracker(a, b);
+    _pinchFilter = PinchFilter();
     // El zoom se ancla a un punto fijo del suelo bajo los dedos al empezar:
     // si el ancla cambiara con cada lectura, la camara saltaria.
     final mid = (a + b) / 2;
@@ -270,13 +273,20 @@ final class ViewportInput {
     if (a == null || b == null) return;
     final step = _pinch?.update(a, b);
     if (step == null) return;
-    rig.zoomAt(step.scrollDelta.clamp(-300.0, 300.0), _pinchAnchor);
-    rig.pan(step.midpointDelta.dx, step.midpointDelta.dy, viewport.height);
+    final out = _pinchFilter.apply(step);
+    if (out.scroll != 0) rig.zoomAt(out.scroll, _pinchAnchor);
+    if (out.pan != Offset.zero) {
+      rig.pan(out.pan.dx, out.pan.dy, viewport.height);
+    }
   }
 
   /// Aplica lo pendiente del cuadro: un solo calculo de punteria por cuadro
   /// aunque lleguen varios eventos de movimiento. Lo llama la escena.
   void flush() {
+    if (_pinchPending) {
+      _pinchPending = false;
+      if (_mode == _Mode.pinching) _updatePinch();
+    }
     if (_dragPending) {
       _dragPending = false;
       if (_mode == _Mode.draggingBrick) _dragAt(_lastAt);
@@ -292,7 +302,9 @@ final class ViewportInput {
       _touches[event.pointer] = event.localPosition;
     }
     if (_mode == _Mode.pinching) {
-      _updatePinch();
+      // Cada dedo manda su evento por separado: se espera al cuadro para
+      // leer los dos juntos y no confundir el avance de uno con un zoom.
+      _pinchPending = true;
       return;
     }
     if (event.pointer != _pointer) return;
@@ -783,6 +795,7 @@ final class ViewportInput {
     _pinch = null;
     _pinchIds = const [];
     _pinchAnchor = null;
+    _pinchPending = false;
     _dragPending = false;
     _lift = 0;
     carrying.value = false;

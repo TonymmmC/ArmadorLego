@@ -82,16 +82,22 @@ final class TouchActions extends StatelessWidget {
       );
 }
 
-/// Barra flotante vertical al borde derecho, a la altura del pulgar: rotar y
-/// quitar mientras hay una pieza o un grupo seleccionado o en el aire. Solo
-/// con un dedo; el mouse usa R y Supr.
+/// Barra flotante vertical al borde derecho, a la altura del pulgar: recentrar
+/// la camara y, mientras hay una pieza o un grupo seleccionado o en el aire,
+/// rotar y quitar. Solo con un dedo; el mouse usa F, R y Supr.
 final class PieceBar extends StatelessWidget {
-  const PieceBar({super.key, required this.controller, required this.input});
+  const PieceBar({
+    super.key,
+    required this.controller,
+    required this.input,
+    required this.onRecenter,
+  });
 
   final AssemblyController controller;
   final ViewportInput input;
+  final VoidCallback onRecenter;
 
-  /// La barra se muestra con un dedo y una pieza o grupo como objetivo.
+  /// Rotar y quitar se muestran con un dedo y una pieza o grupo como objetivo.
   static bool visibleFor({
     required bool touch,
     required bool hasTarget,
@@ -112,26 +118,34 @@ final class PieceBar extends StatelessWidget {
           builder: (context, _) {
             final hasTarget =
                 input.selection.value != null || controller.drag != null;
-            if (!visibleFor(
-                touch: input.touchMode.value,
+            if (!input.touchMode.value) return const SizedBox.shrink();
+            final showPiece = visibleFor(
+                touch: true,
                 hasTarget: hasTarget,
-                adding: input.adding.value)) {
-              return const SizedBox.shrink();
-            }
+                adding: input.adding.value);
             return Column(mainAxisSize: MainAxisSize.min, children: [
               _RoundButton(
-                icon: LucideIcons.rotateCw,
-                label: 'Rotar',
+                icon: LucideIcons.locateFixed,
+                label: 'Centrar',
                 size: pieceBarButton,
-                onPressed: input.rotateCurrent,
+                onPressed: onRecenter,
               ),
-              const SizedBox(height: 12),
-              _RoundButton(
-                icon: LucideIcons.trash2,
-                label: 'Quitar',
-                size: pieceBarButton,
-                onPressed: input.removeCurrent,
-              ),
+              if (showPiece) ...[
+                const SizedBox(height: 12),
+                _RoundButton(
+                  icon: LucideIcons.rotateCw,
+                  label: 'Rotar',
+                  size: pieceBarButton,
+                  onPressed: input.rotateCurrent,
+                ),
+                const SizedBox(height: 12),
+                _RoundButton(
+                  icon: LucideIcons.trash2,
+                  label: 'Quitar',
+                  size: pieceBarButton,
+                  onPressed: input.removeCurrent,
+                ),
+              ],
             ]);
           },
         ),

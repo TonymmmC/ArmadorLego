@@ -93,3 +93,68 @@ final class PinchTracker {
     return step;
   }
 }
+
+/// Resultado filtrado de un paso de dos dedos.
+final class PinchOutput {
+  const PinchOutput(this.scroll, this.pan);
+
+  static const none = PinchOutput(0, Offset.zero);
+
+  /// Equivalente de rueda para `CameraRig.zoomAt`.
+  final double scroll;
+
+  /// Desplazamiento del punto medio, en pixeles.
+  final Offset pan;
+}
+
+/// Suaviza y separa el pellizco del desplazamiento de dos dedos.
+///
+/// - Zona muerta: los cambios menores a unos pixeles se acumulan y no se
+///   aplican hasta sumar lo suficiente, para que el temblor no mueva la camara.
+/// - Dominio: si uno de los dos movimientos es mucho menor que el otro, se
+///   descarta. Un pellizco no desplaza y un desplazamiento no acerca.
+/// - Amortiguacion: la salida sigue a la entrada con un promedio movil.
+/// - Limite: cada paso de zoom se recorta para que un salto no cruce toda la
+///   distancia de la camara.
+final class PinchFilter {
+  static const double deadZoomPx = 2;
+  static const double deadPanPx = 2;
+  static const double dominance = 0.4;
+  static const double smoothing = 0.5;
+  static const double maxScroll = 150;
+
+  double _accZoomPx = 0;
+  double _accScroll = 0;
+  Offset _accPan = Offset.zero;
+  double _scroll = 0;
+  Offset _pan = Offset.zero;
+
+  PinchOutput apply(PinchStep step) {
+    _accZoomPx += step.distance - step.previousDistance;
+    _accScroll += step.scrollDelta;
+    _accPan += step.midpointDelta;
+    final zoomMag = _accZoomPx.abs();
+    final panMag = _accPan.distance;
+    var zoom = 0.0;
+    var pan = Offset.zero;
+    final zoomPast = zoomMag >= deadZoomPx;
+    final panPast = panMag >= deadPanPx;
+    if (zoomPast && zoomMag >= panMag * dominance) {
+      zoom = _accScroll.clamp(-maxScroll, maxScroll);
+      _accZoomPx = 0;
+      _accScroll = 0;
+    } else if (zoomPast) {
+      _accZoomPx = 0;
+      _accScroll = 0;
+    }
+    if (panPast && panMag >= zoomMag * dominance) {
+      pan = _accPan;
+      _accPan = Offset.zero;
+    } else if (panPast) {
+      _accPan = Offset.zero;
+    }
+    _scroll += (zoom - _scroll) * smoothing;
+    _pan += (pan - _pan) * smoothing;
+    return PinchOutput(_scroll, _pan);
+  }
+}

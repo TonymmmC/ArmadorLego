@@ -33,7 +33,8 @@ void main() {
         Positioned(
           right: 12,
           top: 300,
-          child: PieceBar(controller: controller, input: input),
+          child: PieceBar(
+              controller: controller, input: input, onRecenter: () {}),
         ),
         Positioned(
           left: 8,

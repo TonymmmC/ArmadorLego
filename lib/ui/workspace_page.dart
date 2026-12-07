@@ -186,6 +186,16 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   }
 
   /// Centra la camara en la construccion y aleja lo justo para verla entera.
+  /// Boton Centrar: encuadra la construccion, o la base si esta vacia.
+  void _recenter() {
+    if (_controller.assembly.bricks.isEmpty) {
+      _rig.frame(vm.Vector3.zero(), _controller.baseSize * 1.4 + 6);
+    } else {
+      _frameBuild();
+    }
+    _governor.markView();
+  }
+
   void _frameBuild() {
     final bricks = _controller.assembly.bricks.toList();
     if (bricks.isEmpty) {
@@ -375,7 +385,10 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           bottom: 0,
           child: Align(
             alignment: const Alignment(0, 0.15),
-            child: PieceBar(controller: _controller, input: _input),
+            child: PieceBar(
+                controller: _controller,
+                input: _input,
+                onRecenter: _recenter),
           ),
         ),
         if (_showStats)

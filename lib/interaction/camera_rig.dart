@@ -31,6 +31,11 @@ final class CameraRig {
   static const double maxDistance = 90;
   static const double sharpness = 14;
 
+  /// El objetivo no se aleja mas de esto del centro de la base ni sube mas
+  /// de `maxTargetHeight`: un desplazamiento brusco no deja la vista vacia.
+  static const double maxTargetOffset = 60;
+  static const double maxTargetHeight = 40;
+
   double _goalYaw, _goalPitch, _goalDistance;
   final Vector3 _goalTarget;
   double _yaw, _pitch, _distance;
@@ -55,6 +60,14 @@ final class CameraRig {
     _goalTarget
       ..addScaled(right, -dxPixels * worldPerPixel)
       ..addScaled(up, dyPixels * worldPerPixel);
+    _clampTarget();
+  }
+
+  void _clampTarget() {
+    _goalTarget
+      ..x = _goalTarget.x.clamp(-maxTargetOffset, maxTargetOffset)
+      ..z = _goalTarget.z.clamp(-maxTargetOffset, maxTargetOffset)
+      ..y = _goalTarget.y.clamp(0.0, maxTargetHeight);
   }
 
   /// Zoom hacia `anchor`: el punto bajo el cursor queda fijo en pantalla.
@@ -66,6 +79,7 @@ final class CameraRig {
       _goalTarget.setFrom(anchor + (_goalTarget - anchor) * applied);
     }
     _goalDistance = next;
+    _clampTarget();
   }
 
   void focus(Vector3 point) => _goalTarget.setFrom(point);
