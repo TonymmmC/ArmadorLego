@@ -339,6 +339,7 @@ final class ViewportInput {
       case _Mode.erasePress:
         if (_movedPastThreshold) {
           _mode = _Mode.orbiting;
+          _controller.setHovered(null);
           rig.orbit(_lastAt.dx - _downAt.dx, _lastAt.dy - _downAt.dy);
         }
       case _Mode.pressingBrick:
@@ -407,6 +408,7 @@ final class ViewportInput {
       return;
     }
     if (event.pointer != _pointer) return;
+    if (_mode == _Mode.erasePress) _controller.setHovered(null);
     if (!adding.value) _controller.cancelDrag();
     _reset();
   }
@@ -462,6 +464,8 @@ final class ViewportInput {
       }
       _pressedId = id;
       _mode = _Mode.erasePress;
+      // Se marca en rojo mientras el dedo esta encima.
+      _controller.setHovered(id);
       return;
     }
     // Con un dedo, una base de cientos de piezas no se toma: gira la camara.

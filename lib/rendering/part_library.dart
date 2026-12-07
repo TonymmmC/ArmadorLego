@@ -93,7 +93,7 @@ final class PartLibrary {
 /// Estado visual de una pieza. Cada estado tiene su material.
 /// `carried` es el aspecto del grupo tomado o seleccionado con un dedo: un
 /// tinte azul fuerte que se distingue sobre cualquier color de pieza.
-enum BrickLook { normal, hovered, dragging, invalid, carried }
+enum BrickLook { normal, hovered, dragging, invalid, carried, erase }
 
 /// Materiales de plastico compartidos por color y estado.
 ///
@@ -145,6 +145,7 @@ final class PlasticMaterials {
         BrickLook.hovered => 0x303030,
         BrickLook.dragging => 0x202020,
         BrickLook.carried => 0x1F4FBF,
+        BrickLook.erase => 0xC21818,
         _ => 0x000000,
       };
 

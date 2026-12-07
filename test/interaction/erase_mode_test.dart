@@ -158,4 +158,60 @@ void main() {
     expect(input.selection.value, isNull);
     expect(input.stamping.value, isFalse);
   });
+
+  test('la pieza bajo el dedo se marca antes de quitarla', () {
+    stack(1);
+    input.toggleErase();
+    input.onPointerDown(_down(center));
+    expect(controller.hovered, isNotNull);
+    expect(controller.assembly.brickCount, 1);
+    input.onPointerUp(_up(center));
+    expect(controller.hovered, isNull);
+    expect(controller.assembly.brickCount, 0);
+  });
+
+  test('si el dedo se arrastra la marca se quita y nada se borra', () {
+    stack(1);
+    input.toggleErase();
+    input.onPointerDown(_down(center));
+    input.onPointerMove(_move(const Offset(260, 400), const Offset(60, 0)));
+    expect(controller.hovered, isNull);
+    input.onPointerUp(_up(const Offset(260, 400)));
+    expect(controller.assembly.brickCount, 1);
+  });
+
+  test('varios toques seguidos quitan una pieza cada uno y cada uno se deshace',
+      () {
+    // Dos pilas separadas: el centro de la pantalla toca la primera pieza.
+    controller.beginSpawn(silent: true);
+    controller.dragTo([const GridPos(-1, 0, -1)]);
+    controller.endDrag();
+    controller.beginSpawn(silent: true);
+    controller.dragTo([const GridPos(10, 0, 10)]);
+    controller.endDrag();
+    input.toggleErase();
+    for (var i = 0; i < 2; i++) {
+      input.onPointerDown(_down(center));
+      input.onPointerUp(_up(center));
+    }
+    expect(input.erasing.value, isTrue);
+    expect(controller.assembly.brickCount, 0);
+    controller.undo();
+    expect(controller.assembly.brickCount, 1);
+    controller.undo();
+    expect(controller.assembly.brickCount, 2);
+  });
+
+  test('con el mouse el clic tambien quita y el cursor marca la pieza', () {
+    stack(1);
+    input.toggleErase();
+    input.onPointerHover(const PointerHoverEvent(position: center));
+    input.flush();
+    expect(controller.hovered, isNotNull);
+    input.onPointerDown(const PointerDownEvent(
+        pointer: 5, position: center, buttons: kPrimaryButton));
+    input.onPointerUp(const PointerUpEvent(pointer: 5, position: center));
+    expect(controller.assembly.brickCount, 0);
+  });
 }
+

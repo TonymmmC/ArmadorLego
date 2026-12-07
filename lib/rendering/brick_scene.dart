@@ -102,6 +102,15 @@ final class BrickScene implements ScenePicker {
 
   bool _touchMode = false;
 
+  /// Modo Borrar: la pieza bajo el dedo o el cursor se marca en rojo.
+  set erasing(bool value) {
+    if (value == _erasing) return;
+    _erasing = value;
+    sync();
+  }
+
+  bool _erasing = false;
+
   /// Alto, en studs, al que flota el grupo tomado con un dedo.
   static const double carryLift = 0.8;
   _InstanceGroup? _footprint;
@@ -624,6 +633,7 @@ final class BrickScene implements ScenePicker {
       return _touchMode ? BrickLook.carried : BrickLook.dragging;
     }
     if (!highlighted.contains(brick.id)) return BrickLook.normal;
+    if (_erasing) return BrickLook.erase;
     return _touchMode ? BrickLook.carried : BrickLook.hovered;
   }
 
