@@ -97,6 +97,16 @@ final class PieceBar extends StatelessWidget {
   final ViewportInput input;
   final VoidCallback onRecenter;
 
+  /// Piezas del grupo tomado, o de la pila seleccionada.
+  static int heldCount(AssemblyController controller, int? selected) {
+    if (controller.drag != null) return controller.draggedIds.length;
+    if (selected == null) return 0;
+    return controller.assembly.stackFrom(selected).length;
+  }
+
+  /// Texto del contador. Nada si es una sola pieza.
+  static String? countLabel(int count) => count > 1 ? '$count piezas' : null;
+
   /// Rotar y quitar se muestran con un dedo y una pieza o grupo como objetivo.
   static bool visibleFor({
     required bool touch,
@@ -123,7 +133,14 @@ final class PieceBar extends StatelessWidget {
                 touch: true,
                 hasTarget: hasTarget,
                 adding: input.adding.value);
+            final label = showPiece
+                ? countLabel(heldCount(controller, input.selection.value))
+                : null;
             return Column(mainAxisSize: MainAxisSize.min, children: [
+              if (label != null) ...[
+                _CountChip(label),
+                const SizedBox(height: 12),
+              ],
               _RoundButton(
                 icon: LucideIcons.locateFixed,
                 label: 'Centrar',
@@ -150,6 +167,39 @@ final class PieceBar extends StatelessWidget {
           },
         ),
       );
+}
+
+/// Contador de piezas tomadas: "5 piezas".
+final class _CountChip extends StatelessWidget {
+  const _CountChip(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ShadTheme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x1F000000), blurRadius: 10, offset: Offset(0, 3)),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: scheme.primaryForeground,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 final class _RoundButton extends StatelessWidget {

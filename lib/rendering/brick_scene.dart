@@ -91,6 +91,17 @@ final class BrickScene implements ScenePicker {
 
   bool _carrying = false;
 
+  /// La ultima entrada fue un dedo: el grupo tomado o seleccionado se tine
+  /// con un color fuerte en vez del resalte suave del mouse.
+  bool get touchMode => _touchMode;
+  set touchMode(bool value) {
+    if (value == _touchMode) return;
+    _touchMode = value;
+    sync();
+  }
+
+  bool _touchMode = false;
+
   /// Alto, en studs, al que flota el grupo tomado con un dedo.
   static const double carryLift = 0.8;
   _InstanceGroup? _footprint;
@@ -603,9 +614,11 @@ final class BrickScene implements ScenePicker {
   BrickLook _lookOf(PlacedBrick brick, Set<BrickId> highlighted) {
     final drag = _controller.drag;
     if (drag != null && _controller.draggedIds.contains(brick.id)) {
-      return drag.placement.isValid ? BrickLook.dragging : BrickLook.invalid;
+      if (!drag.placement.isValid) return BrickLook.invalid;
+      return _touchMode ? BrickLook.carried : BrickLook.dragging;
     }
-    return highlighted.contains(brick.id) ? BrickLook.hovered : BrickLook.normal;
+    if (!highlighted.contains(brick.id)) return BrickLook.normal;
+    return _touchMode ? BrickLook.carried : BrickLook.hovered;
   }
 
   /// Al pasar el mouse se resalta la pieza y lo que se levantaria con ella.

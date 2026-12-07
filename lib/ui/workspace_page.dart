@@ -124,6 +124,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     });
     _input.scene = scene;
     _input.carrying.addListener(() => scene.carrying = _input.carrying.value);
+    _input.touchMode.addListener(() => scene.touchMode = _input.touchMode.value);
     _scene = scene;
   }
 
