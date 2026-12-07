@@ -1,0 +1,8 @@
+0 Plate 2 x 2 con 2 ruedas
+0 Name: chasis-4600.ldr
+0 Pieza compuesta: 4600 con dos ruedas (4624 y 3641) en los pasadores
+1 16 0 0 0 1 0 0 0 1 0 0 0 1 4600.dat
+1 16 26 5 0 0 0 1 0 1 0 -1 0 0 4624.dat
+1 0 26 5 0 0 0 1 0 1 0 -1 0 0 3641.dat
+1 16 -26 5 0 0 0 -1 0 1 0 1 0 0 4624.dat
+1 0 -26 5 0 0 0 -1 0 1 0 1 0 0 3641.dat

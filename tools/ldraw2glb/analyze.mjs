@@ -67,8 +67,19 @@ for (const f of files) {
     if (p[i + 1] > bodyTop + 0.05 && isInterior(p[i], p[i + 2])) tops.push([p[i] - mn[0], p[i + 2] - mn[2]]);
   const parent = tops.map((_, i) => i);
   const find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  for (let a = 0; a < tops.length; a++) for (let b = a + 1; b < tops.length; b++)
-    if (Math.hypot(tops[a][0] - tops[b][0], tops[a][1] - tops[b][1]) < 0.3) parent[find(a)] = find(b);
+  // Buckets of 0.3 keep the clustering near-linear on road plates and baseplates.
+  const buckets = new Map();
+  tops.forEach((t, i) => {
+    const key = Math.floor(t[0] / 0.3) + ',' + Math.floor(t[1] / 0.3);
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(i);
+  });
+  tops.forEach((t, a) => {
+    const bx = Math.floor(t[0] / 0.3), bz = Math.floor(t[1] / 0.3);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++)
+      for (const b of buckets.get((bx + dx) + ',' + (bz + dz)) ?? [])
+        if (b > a && Math.hypot(t[0] - tops[b][0], t[1] - tops[b][1]) < 0.3) parent[find(a)] = find(b);
+  });
   const groups = new Map();
   tops.forEach((t, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(t); });
   const cells = new Set();

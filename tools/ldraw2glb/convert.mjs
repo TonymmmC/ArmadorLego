@@ -32,10 +32,14 @@ globalThis.FileReader ??= class FileReader {
 const realWarn = console.warn;
 console.warn = (...a) => { if (!String(a[0]).includes('Material properties for code')) realWarn(...a); };
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = process.argv[2] ?? 'C:/ldraw-lib/ldraw';
 const OUT = process.argv[3] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), 'out');
 const DEFAULT_IDS = ['3003', '3001', '3004', '3005', '3022', '3020', '3023', '3024'];
 const ids = process.argv.length > 4 ? process.argv.slice(4) : DEFAULT_IDS;
+// Calles: el cuerpo mide 4 LDU y la app cuenta alturas en plates de 8 LDU.
+// El cuerpo se estira a un plate entero; los studs quedan arriba.
+const STRETCH_BODY = new Set(['44336', '44342', '611', '612']);
 const SCALE = 1 / 20; // 20 LDU = 1 stud pitch
 const CREASE = Math.PI / 6; // 30 degrees
 
@@ -74,12 +78,18 @@ function signedVolume(pos) {
 }
 
 async function convert(id) {
-  const file = path.join(ROOT, 'parts', `${id}.dat`);
+  // Piezas compuestas: tools/ldraw2glb/composite/<id>.ldr, referencian piezas de la biblioteca.
+  const own = path.join(HERE, 'composite', `${id}.ldr`);
+  const ownExists = await access(own).then(() => true, () => false);
+  const file = ownExists ? own : path.join(ROOT, 'parts', `${id}.dat`);
   await access(file);
   const text = await readFile(file, 'utf8');
   const group = await parseLDraw(text);
   const raw = collectTriangles(group);
   if (raw.length === 0) throw new Error(`${id}: no triangles`);
+  if (STRETCH_BODY.has(id)) {
+    for (let i = 1; i < raw.length; i += 3) if (raw[i] > 0) raw[i] *= 2;
+  }
 
   // Raw LDU: y points down, body spans y in [0, h], studs at negative y.
   // Target: y_up = (yMax - y) / 20 puts body bottom at 0. Map (x, y, z) -> (x, -y, -z):
