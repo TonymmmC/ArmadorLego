@@ -46,8 +46,19 @@ final class CameraRig {
   /// Altura minima del ojo sobre el suelo: la camara nunca queda bajo el piso.
   static const double minEyeHeight = 0.5;
 
+  /// Margen del desplazamiento alrededor de la base, en studs.
+  static const double baseMargin = 4;
+
   Vector3? _frameCenter;
   double? _frameDistance;
+  double _baseHalfWidth = 0, _baseHalfDepth = 0;
+
+  /// Medidas de la base en studs (centrada en el origen). Se aplican en el
+  /// proximo movimiento de camara.
+  void setBase(int width, int depth) {
+    _baseHalfWidth = width / 2;
+    _baseHalfDepth = depth / 2;
+  }
 
   double _goalYaw, _goalPitch, _goalDistance;
   final Vector3 _goalTarget;
@@ -95,11 +106,22 @@ final class CameraRig {
       final reach = math.max(minPanReach, framed * panReachPerFrame);
       final dx = _goalTarget.x - center.x, dz = _goalTarget.z - center.z;
       final far = math.sqrt(dx * dx + dz * dz);
-      if (far > reach) {
+      // Alcance = union del encuadre (disco) y de la base real (rectangulo
+      // con margen): toda la base queda alcanzable. Fuera de ambos, el
+      // objetivo vuelve al borde mas cercano.
+      final halfW = _baseHalfWidth + baseMargin;
+      final halfD = _baseHalfDepth + baseMargin;
+      final inBase = _goalTarget.x.abs() <= halfW && _goalTarget.z.abs() <= halfD;
+      if (far > reach && !inBase) {
         final k = reach / far;
+        final discX = center.x + dx * k, discZ = center.z + dz * k;
+        final rectX = _goalTarget.x.clamp(-halfW, halfW);
+        final rectZ = _goalTarget.z.clamp(-halfD, halfD);
+        final toDisc = (discX - _goalTarget.x).abs() + (discZ - _goalTarget.z).abs();
+        final toRect = (rectX - _goalTarget.x).abs() + (rectZ - _goalTarget.z).abs();
         _goalTarget
-          ..x = center.x + dx * k
-          ..z = center.z + dz * k;
+          ..x = toDisc <= toRect ? discX : rectX
+          ..z = toDisc <= toRect ? discZ : rectZ;
       }
     }
     final lowest = math.asin(

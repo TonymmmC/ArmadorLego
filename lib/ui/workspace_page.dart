@@ -145,6 +145,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     scene.placeCamera(_rig.eye, _rig.target);
     _three.addAnimationEvent((dt) {
       if (_showStats) _logicProbe..reset()..start();
+      _rig.setBase(_controller.base.width, _controller.base.depth);
       _rig.update(dt);
       scene.placeCamera(_rig.eye, _rig.target);
       scene.tick(dt);

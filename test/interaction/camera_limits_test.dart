@@ -95,4 +95,22 @@ void main() {
     rig.update(10);
     expect(rig.distance, CameraRig.maxDistance);
   });
+
+  test('el punto de giro llega a las cuatro esquinas de una base de 48x48', () {
+    // Encuadre estrecho: el disco solo no alcanzaria la esquina.
+    for (final corner in [
+      vm.Vector3(24, 0, 24),
+      vm.Vector3(-24, 0, 24),
+      vm.Vector3(24, 0, -24),
+      vm.Vector3(-24, 0, -24),
+    ]) {
+      final rig = CameraRig()
+        ..setBase(48, 48)
+        ..frame(vm.Vector3.zero(), 20);
+      rig.focus(corner);
+      rig.update(10);
+      expect(rig.target.x, closeTo(corner.x, 1e-6));
+      expect(rig.target.z, closeTo(corner.z, 1e-6));
+    }
+  });
 }
