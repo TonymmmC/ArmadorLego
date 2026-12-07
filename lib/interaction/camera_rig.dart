@@ -43,9 +43,6 @@ final class CameraRig {
   static const double panReachPerFrame = 0.6;
   static const double minPanReach = 8;
 
-  /// Altura minima del ojo sobre el suelo: la camara nunca queda bajo el piso.
-  static const double minEyeHeight = 0.5;
-
   /// Margen del desplazamiento alrededor de la base, en studs.
   static const double baseMargin = 4;
 
@@ -97,7 +94,8 @@ final class CameraRig {
   }
 
   /// Se aplica tras cualquier movimiento: distancia, punto de giro dentro
-  /// de la base (o del modelo) con margen, y ojo sobre el suelo.
+  /// de la base (o del modelo) con margen. El cabeceo no tiene piso: se puede
+  /// mirar desde abajo.
   void _clampView() {
     _goalDistance = _goalDistance.clamp(minDistance, _zoomLimit);
     _clampTarget();
@@ -124,9 +122,6 @@ final class CameraRig {
           ..z = toDisc <= toRect ? discZ : rectZ;
       }
     }
-    final lowest = math.asin(
-        ((minEyeHeight - _goalTarget.y) / _goalDistance).clamp(-1.0, 1.0));
-    if (_goalPitch < lowest) _goalPitch = lowest;
   }
 
   void _clampTarget() {
@@ -167,7 +162,9 @@ final class CameraRig {
     _frameDistance = distance.clamp(minDistance, maxDistance);
     _goalTarget.setFrom(center);
     _goalDistance = distance.clamp(minDistance, maxDistance);
-    if (lift != 0) {
+    // Desde abajo o al ras el desplazamiento no tiene sentido: dividiria por
+    // un seno casi nulo.
+    if (lift != 0 && math.sin(_goalPitch) > 0.1) {
       final amount = lift * 0.83 * _goalDistance / math.sin(_goalPitch);
       _goalTarget
         ..x += math.sin(_goalYaw) * amount

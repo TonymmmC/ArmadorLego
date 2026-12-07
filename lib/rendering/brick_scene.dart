@@ -463,10 +463,6 @@ final class BrickScene implements ScenePicker {
     _camera.position.setValues(eye.x, eye.y, eye.z);
     _camera.lookAt(three.Vector3(target.x, target.y, target.z));
     _camera.updateMatrixWorld(true);
-    // Desde abajo la placa taparia las piezas: solo se dibuja desde arriba.
-    for (final plate in _baseplate) {
-      plate.visible = !_belowFloor;
-    }
   }
 
   @override
@@ -713,7 +709,6 @@ final class BrickScene implements ScenePicker {
           _groundMaterial());
       plate.position.setValues(0, -0.1, 0);
       plate.receiveShadow = true;
-      plate.visible = !_belowFloor;
       _baseplate.add(plate);
       _scene.add(plate);
       _builtBase = spec;
@@ -731,11 +726,19 @@ final class BrickScene implements ScenePicker {
         // La placa mide 0.2 de alto; su cara superior queda en y = 0.
         plate.position.setValues(cx, -0.2, cz);
         plate.receiveShadow = true;
-        plate.visible = !_belowFloor;
-        _baseplate.add(plate);
+          _baseplate.add(plate);
         _scene.add(plate);
       }
     }
+    // Cara inferior simple: desde abajo la base se ve como una superficie
+    // opaca, sin depender de las caras traseras del modelo.
+    final underside = three.Mesh(
+        three.PlaneGeometry(spec.width.toDouble(), spec.depth.toDouble()),
+        material)
+      ..rotation.x = math.pi / 2
+      ..position.setValues(0, -0.2, 0);
+    _baseplate.add(underside);
+    _scene.add(underside);
     _builtBase = spec;
     _fitShadowCamera(size);
   }
