@@ -120,7 +120,7 @@ final class Assembly {
 
   bool collides(PlacedBrick candidate, Set<BrickId> ignored) => _others(
         ignored,
-      ).any((other) => other.bounds.intersects(candidate.bounds));
+      ).any((other) => other.collidesWith(candidate));
 
   bool fitsBaseplate(PlacedBrick candidate) {
     final box = candidate.bounds;

@@ -53,6 +53,15 @@ final class GridBox {
   bool intersects(GridBox other) =>
       overlapsXZ(other) && min.y < other.max.y && other.min.y < max.y;
 
+  /// True si `other` cabe entera dentro de esta caja.
+  bool contains(GridBox other) =>
+      min.x <= other.min.x &&
+      min.y <= other.min.y &&
+      min.z <= other.min.z &&
+      other.max.x <= max.x &&
+      other.max.y <= max.y &&
+      other.max.z <= max.z;
+
   /// True si las huellas en planta se solapan, sin mirar la altura.
   bool overlapsXZ(GridBox other) =>
       min.x < other.max.x &&

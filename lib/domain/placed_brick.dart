@@ -36,6 +36,19 @@ final class PlacedBrick {
         GridPos(origin.x + spanX * 2, top, origin.z + spanZ * 2),
       );
 
+  /// True si esta pieza llena el hueco de `host`: es una hoja o un vidrio de
+  /// ese marco y esta toda dentro de su caja.
+  bool nestsIn(PlacedBrick host) =>
+      type.fillsOpeningOf.contains(host.type.id) &&
+      host.bounds.contains(bounds);
+
+  /// True si las dos piezas ocupan el mismo espacio. Una hoja o un vidrio
+  /// dentro de su marco no cuenta.
+  bool collidesWith(PlacedBrick other) =>
+      bounds.intersects(other.bounds) &&
+      !nestsIn(other) &&
+      !other.nestsIn(this);
+
   /// Studs de arriba en medios studs de mundo, ya rotados.
   ///
   /// Un cuarto de vuelta lleva (p, q) de una base w x d a (2d - q, p) en la

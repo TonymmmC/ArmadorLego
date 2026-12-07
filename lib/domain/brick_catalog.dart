@@ -1,5 +1,6 @@
 ﻿import 'catalog_extra.dart';
 import 'catalog_farm.dart';
+import 'catalog_openings.dart';
 import 'connectors.dart';
 import 'road_studs.dart';
 
@@ -48,6 +49,7 @@ final class BrickType {
     this.rolls = false,
     this.sideStuds = const [],
     this.freeform = false,
+    this.fillsOpeningOf = const [],
     this.defaultColorCode,
   });
 
@@ -76,6 +78,11 @@ final class BrickType {
   /// sobresale. El origen LDraw de la pieza marca el centro de esa base,
   /// asi que la malla no se recentra por su caja.
   final bool meshAtOrigin;
+
+  /// Marcos (ids) cuyo hueco llena esta pieza: hoja de puerta o vidrio. Se
+  /// aloja dentro de un marco con su misma huella sin chocar con el. Fuera de
+  /// esa posicion exacta choca como cualquier pieza.
+  final List<String> fillsOpeningOf;
 
   /// Codigo LDraw del color que toma la paleta al elegir la pieza: un vidrio
   /// nace transparente y el heno color paja. Null = no cambia el color.
@@ -262,6 +269,7 @@ abstract final class BrickCatalog {
     BrickType(id: '11211', name: 'Ladrillo 1x2, 2 studs laterales', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south)]),
     ...extraParts,
     ...farmParts,
+    ...openingParts,
   ];
 
   static BrickType byId(String id) => all.firstWhere((type) => type.id == id);
