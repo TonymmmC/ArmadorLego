@@ -104,7 +104,7 @@ function render(file) {
     if (depth[k] <= -1e8) continue;
     const lam = Math.max(0, nrm[k * 3] * LIGHT[0] + nrm[k * 3 + 1] * LIGHT[1] + nrm[k * 3 + 2] * LIGHT[2]);
     const sky = 0.5 + 0.5 * nrm[k * 3 + 1];
-    shade[k] = Math.min(1, 0.28 + 0.55 * lam + 0.17 * sky);
+    shade[k] = Math.min(1, 0.4 + 0.5 * lam + 0.12 * sky);
   }
   // Bordes: salto de profundidad o de normal.
   const edge = new Uint8Array(PW * PH);

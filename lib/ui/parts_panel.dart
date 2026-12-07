@@ -140,7 +140,8 @@ final class _Header extends StatelessWidget {
   }
 }
 
-/// Selector segmentado de categorias, estilo `Tabs` de shadcn.
+/// Selector de categoria: una lista desplegable con el total de cada una.
+/// Con tantas categorias, los botones en fila ocuparian todo el panel.
 final class _CategoryTabs extends StatelessWidget {
   const _CategoryTabs({required this.selected, required this.onChanged});
 
@@ -149,22 +150,28 @@ final class _CategoryTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ShadTheme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: scheme.muted,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Wrap(spacing: 2, runSpacing: 2, children: [
+    final theme = ShadTheme.of(context);
+    return ShadSelect<BrickCategory>(
+      // La categoria puede cambiar desde fuera (cuentagotas): se recrea.
+      key: ValueKey(selected),
+      initialValue: selected,
+      minWidth: 248,
+      maxHeight: 440,
+      onChanged: (value) {
+        if (value != null) onChanged(value);
+      },
+      options: [
         for (final category in BrickCategory.values)
-          _CategoryChip(
-            label: category.label,
-            selected: category == selected,
-            onTap: () => onChanged(category),
+          ShadOption<BrickCategory>(
+            value: category,
+            child: Row(children: [
+              Expanded(child: Text(category.label)),
+              Text('${BrickCatalog.inCategory(category).length}',
+                  style: theme.mutedText.copyWith(fontSize: 12)),
+            ]),
           ),
-      ]),
+      ],
+      selectedOptionBuilder: (context, value) => Text(value.label),
     );
   }
 }
