@@ -43,6 +43,7 @@ class CanvasFitObserver extends StatefulWidget {
     required this.currentSize,
     required this.currentDpr,
     required this.onFit,
+    this.effectiveDpr = _sameDpr,
     required this.child,
   });
 
@@ -50,7 +51,13 @@ class CanvasFitObserver extends StatefulWidget {
   final Size? Function() currentSize;
   final double Function() currentDpr;
   final void Function(Size size, double dpr) onFit;
+
+  /// Densidad que se usa de verdad a partir de la del dispositivo: permite
+  /// limitarla en celulares.
+  final double Function(double deviceDpr) effectiveDpr;
   final Widget child;
+
+  static double _sameDpr(double dpr) => dpr;
 
   @override
   State<CanvasFitObserver> createState() => _CanvasFitObserverState();
@@ -61,7 +68,7 @@ class _CanvasFitObserverState extends State<CanvasFitObserver> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final size = media.size;
-    final dpr = media.devicePixelRatio;
+    final dpr = widget.effectiveDpr(media.devicePixelRatio);
     if (canvasNeedsResize(widget.currentSize(), widget.currentDpr(), size, dpr)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onFit(size, dpr);

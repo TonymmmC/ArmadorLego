@@ -11,6 +11,7 @@ import '../domain/ldraw_origins.dart';
 import '../domain/grid.dart';
 import '../domain/placed_brick.dart';
 import 'part_library.dart';
+import 'render_governor.dart';
 
 /// Resultado de un rayo desde la pantalla.
 final class ScenePick {
@@ -22,12 +23,31 @@ final class ScenePick {
   final BrickId? brickId;
 }
 
+/// Lo que la interaccion necesita de la escena. Permite probar los gestos
+/// sin motor 3D.
+abstract interface class ScenePicker {
+  /// Rayo desde la pantalla (coordenadas normalizadas) contra piezas y placa.
+  ScenePick? pick(double ndcX, double ndcY, {Set<BrickId> ignore});
+
+  /// Punto del plano `y = 0` bajo un punto de la pantalla, sin tocar las piezas.
+  vm.Vector3? groundAt(double ndcX, double ndcY);
+
+  /// Punto donde el ultimo rayo cruza el plano horizontal `y`.
+  vm.Vector3? rayAtHeight(double y);
+
+  /// True si la camara esta bajo el piso.
+  bool get belowFloor;
+}
+
 /// Adaptador entre el estado del armador y three_js.
 ///
 /// Es la unica clase que conoce el motor 3D. Cambiar de motor implica
 /// reescribir esta capa, no el dominio ni la interaccion.
-final class BrickScene {
-  BrickScene(this._three, this._controller);
+final class BrickScene implements ScenePicker {
+  BrickScene(this._three, this._controller, this.governor);
+
+  /// Decide cuando se dibuja y con que calidad.
+  final RenderGovernor governor;
 
   static const double _followSharpness = 22;
   static const String baseplatePart = '3811';
@@ -38,7 +58,8 @@ final class BrickScene {
   final three.ThreeJS _three;
   final AssemblyController _controller;
   final PartLibrary _parts = PartLibrary();
-  final PlasticMaterials _materials = PlasticMaterials();
+  late final PlasticMaterials _materials =
+      PlasticMaterials(simple: governor.simpleMaterials);
   final Map<BrickId, _BrickVisual> _visuals = {};
   final three.Raycaster _raycaster = three.Raycaster();
   final List<three.Mesh> _baseplate = [];
@@ -52,10 +73,15 @@ final class BrickScene {
 
   Future<void> build() async {
     _three.scene = three.Scene();
+    // La escena no se mueve: sin esto cada cuadro recalcula las matrices
+    // de todas las piezas aunque esten quietas.
+    _three.scene.matrixAutoUpdate = false;
     _three.camera = three.PerspectiveCamera(
         42, _three.width / _three.height, 0.1, 400);
     _addLights();
     await _parts.load([_baseplatePartFor(_controller.baseSize)]);
+    _three.renderer?.shadowMap.autoUpdate = false;
+    applyQuality();
     sync();
   }
 
@@ -78,6 +104,7 @@ final class BrickScene {
   /// Refleja el estado del controlador: crea, quita y reubica mallas.
   void sync() {
     if (_builtBaseSize != _controller.baseSize) {
+      governor.markScene();
       final part = _baseplatePartFor(_controller.baseSize);
       if (_parts.has(part)) {
         _buildBaseplate();
@@ -86,6 +113,7 @@ final class BrickScene {
       }
     }
     _syncFixed();
+    var changed = false;
     final alive = <BrickId>{};
     final highlighted = _highlightedIds();
     final bricks = _controller.sceneBricks;
@@ -93,23 +121,81 @@ final class BrickScene {
     for (final brick in bricks) {
       alive.add(brick.id);
       if (!_parts.has(brick.type.id)) continue;
-      _visualFor(brick).retarget(brick, _lookOf(brick, highlighted), _materials);
+      final created = !_visuals.containsKey(brick.id);
+      final visual = _visualFor(brick);
+      changed |= created ||
+          visual.retarget(brick, _lookOf(brick, highlighted), _materials);
     }
-    _visuals.keys.where((id) => !alive.contains(id)).toList().forEach(_drop);
+    final gone = _visuals.keys.where((id) => !alive.contains(id)).toList();
+    gone.forEach(_drop);
+    if (changed || gone.isNotEmpty) governor.markScene();
+  }
+
+  /// Aplica la calidad vigente: sombras, materiales y mapa de sombras. La
+  /// densidad de pixeles la aplica el lienzo (`fitCanvas`).
+  void applyQuality() {
+    final renderer = _three.renderer;
+    final sun = _sun;
+    final size = governor.shadowMapSize;
+    if (renderer != null) renderer.shadowMap.enabled = size > 0;
+    if (sun != null) {
+      sun.castShadow = size > 0;
+      final shadow = sun.shadow!;
+      if (size > 0 && shadow.mapSize.x != size) {
+        shadow.mapSize.setValues(size.toDouble(), size.toDouble());
+        shadow.map?.dispose();
+        shadow.map = null;
+      }
+    }
+    _materials.simple = governor.simpleMaterials;
+    final ground = _materials.of(BrickPalette.green.rgb, BrickLook.normal);
+    for (final plate in _baseplate) {
+      plate.receiveShadow = size > 0;
+      plate.material = ground;
+    }
+    _fixedVersion = -1;
+    governor.markScene();
+    // Los materiales cambian: se reasignan en el siguiente sync.
+    for (final visual in _visuals.values) {
+      visual.invalidateLook();
+    }
+    sync();
+  }
+
+  /// Llamar justo antes de dibujar: recalcula sombras solo si la escena cambio.
+  void prepareFrame() {
+    _three.renderer?.shadowMap.needsUpdate = governor.consumeSceneDirty();
   }
 
   void tick(double dt) {
     final t = 1 - math.exp(-_followSharpness * dt);
+    var moved = false;
     for (final visual in _visuals.values) {
-      visual.follow(t);
+      moved |= visual.follow(t);
     }
+    if (moved) governor.markScene();
   }
 
   /// True si la camara esta bajo el piso: desde ahi no se coloca nada.
+  @override
   bool get belowFloor => _belowFloor;
   bool _belowFloor = false;
 
+  vm.Vector3? _lastEye;
+  vm.Vector3? _lastTarget;
+
   void placeCamera(vm.Vector3 eye, vm.Vector3 target) {
+    final last = _lastEye;
+    final lastTarget = _lastTarget;
+    if (last != null &&
+        lastTarget != null &&
+        (last - eye).length2 < 1e-10 &&
+        (lastTarget - target).length2 < 1e-10) {
+      return;
+    }
+    _lastEye = eye.clone();
+    _lastTarget = target.clone();
+    governor.markView();
     _belowFloor = eye.y < 0;
     _camera.position.setValues(eye.x, eye.y, eye.z);
     _camera.lookAt(three.Vector3(target.x, target.y, target.z));
@@ -120,13 +206,28 @@ final class BrickScene {
     }
   }
 
+  @override
+  vm.Vector3? groundAt(double ndcX, double ndcY) {
+    _raycaster.setFromCamera(three.Vector2(ndcX, ndcY), _camera);
+    return rayAtHeight(0);
+  }
+
   /// Rayo contra las piezas fijas; si no toca ninguna, contra la placa base.
+  @override
   ScenePick? pick(double ndcX, double ndcY, {Set<BrickId> ignore = const {}}) {
     _raycaster.setFromCamera(three.Vector2(ndcX, ndcY), _camera);
-    final targets = [
-      for (final entry in _visuals.entries)
-        if (!ignore.contains(entry.key)) entry.value.mesh,
-    ];
+    // Descarte barato por caja: solo las piezas que el rayo cruza pasan al
+    // trazado triangulo a triangulo.
+    final ray = _raycaster.ray;
+    final targets = <three.Mesh>[];
+    for (final entry in _visuals.entries) {
+      if (ignore.contains(entry.key)) continue;
+      final visual = entry.value;
+      if (!visual.crossedBy(ray.origin, ray.direction)) continue;
+      // Sin dibujar aun, la matriz de mundo puede estar vieja.
+      visual.mesh.updateMatrixWorld();
+      targets.add(visual.mesh);
+    }
     final hits = _raycaster.intersectObjects(targets, false);
     if (hits.isNotEmpty) {
       final hit = hits.first;
@@ -141,6 +242,7 @@ final class BrickScene {
 
   /// Punto donde el ultimo rayo cruza el plano horizontal `y`.
   /// Null si la camara esta bajo el piso: nada se coloca desde abajo.
+  @override
   vm.Vector3? rayAtHeight(double y) {
     final ray = _raycaster.ray;
     if (ray.origin.y < 0) return null;
@@ -155,7 +257,7 @@ final class BrickScene {
     final sun = three.DirectionalLight(0xFFFFFF, 1.25);
     sun.position.setValues(14, 30, 10);
     sun.castShadow = true;
-    sun.shadow!.mapSize.setValues(2048, 2048);
+    sun.shadow!.mapSize.setValues(1024, 1024);
     _sun = sun;
     _scene.add(sun);
     final fill = three.DirectionalLight(0xDDE6FF, 0.35);
@@ -313,6 +415,15 @@ final class _BrickVisual {
       ..castShadow = true
       ..receiveShadow = true
       ..userData['brickId'] = brick.id;
+    geometry.boundingBox ?? geometry.computeBoundingBox();
+    final box = geometry.boundingBox!;
+    _minY = box.min.y;
+    _maxY = box.max.y;
+    // Radio en planta: vale para cualquier giro de la pieza.
+    _radius = math.sqrt(math.max(
+        math.max(box.min.x * box.min.x, box.max.x * box.max.x) +
+            math.max(box.min.z * box.min.z, box.max.z * box.max.z),
+        0));
     _goal.setFrom(worldPositionOf(brick));
     _goalYaw = yawOf(brick);
     _apply(_goal, _goalYaw);
@@ -322,30 +433,93 @@ final class _BrickVisual {
   final three.Mesh mesh;
   final vm.Vector3 _goal = vm.Vector3.zero();
   double _goalYaw = 0;
+  double _minY = 0, _maxY = 0, _radius = 0;
+  three.Material? _material;
 
-  void retarget(PlacedBrick brick, BrickLook look, PlasticMaterials materials) {
-    _goal.setFrom(worldPositionOf(brick));
-    _goalYaw = yawOf(brick);
-    mesh.material = materials.of(brick.color.rgb, look);
+  /// Quieta: la matriz se fija y el motor no la recompone en cada cuadro.
+  bool _frozen = false;
+
+  /// Devuelve true si la pose o el material cambiaron.
+  bool retarget(PlacedBrick brick, BrickLook look, PlasticMaterials materials) {
+    final goal = worldPositionOf(brick);
+    final yaw = yawOf(brick);
+    final material = materials.of(brick.color.rgb, look);
+    final changed = (goal - _goal).length2 > 1e-10 ||
+        yaw != _goalYaw ||
+        !identical(material, _material);
+    if (!changed) return false;
+    _goal.setFrom(goal);
+    _goalYaw = yaw;
+    _material = material;
+    mesh.material = material;
+    return true;
   }
 
-  void follow(double t) {
+  /// Fuerza que el siguiente `retarget` reasigne el material.
+  void invalidateLook() => _material = null;
+
+  /// Avanza hacia la pose objetivo. Devuelve true si la malla se movio.
+  bool follow(double t) {
     final p = mesh.position;
     final dx = _goal.x - p.x, dy = _goal.y - p.y, dz = _goal.z - p.z;
     final dyaw = _shortestAngle(_goalYaw - mesh.rotation.y);
     // En reposo no se toca la malla: con cientos de piezas ahorra trabajo
     // en cada cuadro.
     if (dx.abs() < 1e-4 && dy.abs() < 1e-4 && dz.abs() < 1e-4 && dyaw.abs() < 1e-4) {
-      if (dx != 0 || dy != 0 || dz != 0 || dyaw != 0) _apply(_goal, _goalYaw);
-      return;
+      if (dx != 0 || dy != 0 || dz != 0 || dyaw != 0) {
+        _apply(_goal, _goalYaw);
+        _freeze();
+        return true;
+      }
+      if (!_frozen) _freeze();
+      return false;
     }
+    _frozen = false;
+    mesh.matrixAutoUpdate = true;
     mesh.position.setValues(p.x + dx * t, p.y + dy * t, p.z + dz * t);
     mesh.rotation.y += dyaw * t;
+    return true;
+  }
+
+  void _freeze() {
+    mesh.updateMatrix();
+    mesh.matrixWorldNeedsUpdate = true;
+    mesh.matrixAutoUpdate = false;
+    _frozen = true;
   }
 
   void _apply(vm.Vector3 position, double yaw) {
     mesh.position.setValues(position.x, position.y, position.z);
     mesh.rotation.y = yaw;
+  }
+
+  /// Prueba rapida rayo-caja contra la caja de la pieza. Es conservadora:
+  /// nunca descarta una pieza que el rayo toca.
+  bool crossedBy(three.Vector3 origin, three.Vector3 direction) {
+    final p = mesh.position;
+    final lo = [p.x - _radius - 0.05, p.y + _minY - 0.05, p.z - _radius - 0.05];
+    final hi = [p.x + _radius + 0.05, p.y + _maxY + 0.05, p.z + _radius + 0.05];
+    final o = [origin.x, origin.y, origin.z];
+    final d = [direction.x, direction.y, direction.z];
+    var tMin = 0.0;
+    var tMax = double.infinity;
+    for (var i = 0; i < 3; i++) {
+      if (d[i].abs() < 1e-12) {
+        if (o[i] < lo[i] || o[i] > hi[i]) return false;
+        continue;
+      }
+      var t1 = (lo[i] - o[i]) / d[i];
+      var t2 = (hi[i] - o[i]) / d[i];
+      if (t1 > t2) {
+        final tmp = t1;
+        t1 = t2;
+        t2 = tmp;
+      }
+      if (t1 > tMin) tMin = t1;
+      if (t2 < tMax) tMax = t2;
+      if (tMin > tMax) return false;
+    }
+    return true;
   }
 
   /// Centro de la base de la pieza en coordenadas de mundo.

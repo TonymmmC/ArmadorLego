@@ -67,19 +67,41 @@ final class PartLibrary {
 enum BrickLook { normal, hovered, dragging, invalid }
 
 /// Materiales de plastico compartidos por color y estado.
+///
+/// Con `simple` usa Lambert (sin brillo especular): mas barato por pixel,
+/// para equipos lentos.
 final class PlasticMaterials {
+  PlasticMaterials({bool simple = false}) {
+    _simple = simple;
+  }
+
   final Map<(int, BrickLook), three.Material> _cache = {};
+  bool _simple = false;
+
+  bool get simple => _simple;
+
+  set simple(bool value) {
+    if (value == _simple) return;
+    _simple = value;
+    _cache.clear();
+  }
 
   three.Material of(int rgb, BrickLook look) =>
       _cache.putIfAbsent((rgb, look), () => _create(rgb, look));
 
-  static three.Material _create(int rgb, BrickLook look) {
+  three.Material _create(int rgb, BrickLook look) {
     if (look == BrickLook.invalid) {
       return three.MeshPhongMaterial.fromMap({
         'color': _linear(0xE53935),
         'transparent': true,
         'opacity': 0.55,
         'depthWrite': false,
+      });
+    }
+    if (_simple) {
+      return three.MeshLambertMaterial.fromMap({
+        'color': _linear(rgb),
+        'emissive': _linear(_emissiveFor(look)),
       });
     }
     return three.MeshPhongMaterial.fromMap({

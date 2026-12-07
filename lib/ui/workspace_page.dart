@@ -19,6 +19,7 @@ import '../interaction/viewport_input.dart';
 import '../platform/browser_io.dart';
 import '../rendering/brick_scene.dart';
 import '../rendering/canvas_fit.dart';
+import '../rendering/render_governor.dart';
 import 'help_card.dart';
 import 'panel.dart';
 import 'parts_list_panel.dart';
@@ -44,6 +45,13 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   late final ViewportInput _input;
   late final Autosave _autosave;
   late final three.ThreeJS _three;
+  late final RenderGovernor _governor;
+  final Stopwatch _clock = Stopwatch()..start();
+
+  /// Contador de FPS: `?fps=1` en la direccion.
+  final ValueNotifier<String?> _stats = ValueNotifier(null);
+  final bool _showStats = Uri.base.queryParameters['fps'] == '1';
+  double _nextStats = 0;
   BrickScene? _scene;
   bool _showHelp = true;
   bool _compact = false;
@@ -63,6 +71,13 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   @override
   void initState() {
     super.initState();
+    final forced = switch (Uri.base.queryParameters['q']) {
+      'low' => RenderQuality.low,
+      'high' => RenderQuality.high,
+      _ => null,
+    };
+    _governor = RenderGovernor(touchFirst: _touchFirst, forced: forced)
+      ..onQuality = _onQuality;
     _input = ViewportInput(_controller, _rig, isOverTrash: _isOverTrash);
     _input.touchMode.value = _touchFirst;
     _showHelp = !_touchFirst;
@@ -75,14 +90,20 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       onSetupComplete: () => setState(() {}),
       settings: three.Settings(
         clearColor: 0xF4F4F5,
-        antialias: true,
+        // Un celular de densidad 3 dibuja 9 veces los pixeles: sin antialias
+        // y con la densidad limitada.
+        antialias: !_touchFirst,
         enableShadowMap: true,
+        screenResolution: _governor.dprFor(
+            WidgetsBinding.instance.platformDispatcher.views.first
+                .devicePixelRatio),
       ),
     );
+    _three.customRenderer = _renderIfNeeded;
   }
 
   Future<void> _setupScene() async {
-    final scene = BrickScene(_three, _controller);
+    final scene = BrickScene(_three, _controller, _governor);
     await Future.wait([scene.build(), _sounds.load()]);
     _controller.onEvent = _sounds.play;
     scene.placeCamera(_rig.eye, _rig.target);
@@ -90,9 +111,34 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       _rig.update(dt);
       scene.placeCamera(_rig.eye, _rig.target);
       scene.tick(dt);
+      _input.flush();
     });
     _input.scene = scene;
     _scene = scene;
+  }
+
+  /// Dibuja solo si algo cambio. Con la escena quieta no gasta bateria.
+  Future<void> _renderIfNeeded(three.Scene scene, three.Camera camera,
+      dynamic texture, [double? dt]) async {
+    final now = _clock.elapsedMicroseconds / 1e6;
+    if (!_governor.shouldRender(now)) return;
+    _scene?.prepareFrame();
+    await _three.render(scene, camera, texture, dt);
+    _governor.rendered(now);
+    if (_showStats && now >= _nextStats) {
+      _nextStats = now + 0.5;
+      _stats.value = 'FPS ${_governor.fps.round()}  '
+          'calidad ${_governor.quality.name}  '
+          'dpr ${_three.dpr.toStringAsFixed(2)}  '
+          'piezas ${_controller.assembly.brickCount}';
+    }
+  }
+
+  /// La calidad bajo sola: cambia densidad, sombras y materiales.
+  void _onQuality(RenderQuality quality) {
+    _scene?.applyQuality();
+    final media = MediaQuery.maybeOf(context);
+    if (media != null) _fit(media.size, _governor.dprFor(media.devicePixelRatio));
   }
 
   bool _isOverTrash(Offset globalPosition) {
@@ -226,6 +272,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   @override
   void dispose() {
     _autosave.dispose();
+    _stats.dispose();
     _input.dispose();
     _three.dispose();
     three.loading.clear();
@@ -239,6 +286,8 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   Future<void> _fit(Size size, double dpr) async {
     if (_scene == null) return;
     await fitCanvas(_three, size, dpr);
+    // Cambiar el tamano del lienzo lo deja en blanco.
+    _governor.markScene();
     if (mounted) setState(() {});
   }
 
@@ -246,6 +295,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   Widget build(BuildContext context) => CanvasFitObserver(
         currentSize: () => _scene == null ? null : _three.screenSize,
         currentDpr: () => _three.dpr,
+        effectiveDpr: _governor.dprFor,
         onFit: _fit,
         child: _buildViewport(context),
       );
@@ -277,6 +327,26 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   List<Widget> _layers() => [
         Positioned.fill(child: _three.build()),
+        if (_showStats)
+          Positioned(
+            left: 8,
+            top: 8,
+            child: IgnorePointer(
+              child: ValueListenableBuilder<String?>(
+                valueListenable: _stats,
+                builder: (context, text, _) => Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  color: const Color(0xCC000000),
+                  child: Text(text ?? 'FPS ...',
+                      style: const TextStyle(
+                          color: Color(0xFFFFFFFF),
+                          fontSize: 12,
+                          fontFamily: 'monospace')),
+                ),
+              ),
+            ),
+          ),
         if (_scene == null) const Positioned.fill(child: _LoadingCover()),
         ..._compact ? _compactLayers() : _desktopLayers(),
       ];

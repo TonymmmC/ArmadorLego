@@ -41,6 +41,11 @@
       -webkit-tap-highlight-color: transparent;
       background: #F4F4F5;
     }
+    /* El lienzo y la capa de Flutter no deben desplazar ni hacer zoom: los
+       gestos los resuelve la aplicacion. */
+    flt-glass-pane, flt-glass-pane *, canvas {
+      touch-action: none;
+    }
   </style>
 
   <!-- iOS meta tags & icons -->
