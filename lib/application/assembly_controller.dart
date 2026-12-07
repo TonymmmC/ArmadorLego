@@ -164,6 +164,8 @@ final class AssemblyController extends ChangeNotifier {
   /// Toma una pieza y lo que solo se sostiene a traves de ella. Con `single`
   /// toma solo la pieza.
   void beginMove(BrickId id, {bool single = false}) {
+    // Tomar una pieza es una edicion: termina el armado animado.
+    _reveal = null;
     final members = [
       for (final stackId in assembly.stackFrom(id, single: single))
         assembly.brickById(stackId)!,

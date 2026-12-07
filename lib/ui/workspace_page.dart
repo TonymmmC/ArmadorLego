@@ -453,8 +453,6 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onKeyEvent: _input.onKey,
             child: Listener(
               onPointerDown: (event) {
-                // Tocar la escena termina el armado animado.
-                _controller.skipReveal();
                 _markGesture();
                 _focus.requestFocus();
                 _input.onPointerDown(event);
