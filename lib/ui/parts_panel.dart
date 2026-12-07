@@ -8,6 +8,7 @@ import '../interaction/viewport_input.dart';
 import 'brick_icon.dart';
 import 'color_dot.dart';
 import 'panel.dart';
+import 'part_search_field.dart';
 
 /// Catalogo de piezas y colores. Tambien es la papelera al arrastrar.
 final class PartsPanel extends StatefulWidget {
@@ -29,16 +30,22 @@ final class PartsPanel extends StatefulWidget {
 final class _PartsPanelState extends State<PartsPanel> {
   late BrickCategory _category = widget.controller.selectedType.category;
   late BrickType _lastSelected = widget.controller.selectedType;
+  final PartSearchController _search = PartSearchController();
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_followSelection);
+    widget.input.focusSearch = _search.requestFocus;
   }
 
   @override
   void dispose() {
+    if (widget.input.focusSearch == _search.requestFocus) {
+      widget.input.focusSearch = null;
+    }
     widget.controller.removeListener(_followSelection);
+    _search.dispose();
     super.dispose();
   }
 
@@ -62,25 +69,51 @@ final class _PartsPanelState extends State<PartsPanel> {
       child: Stack(children: [
         FloatingPanel(
           onClaim: widget.input.claimUi,
+          onClaimWheel: widget.input.claimWheel,
+          excludeFocus: false,
           child: ListenableBuilder(
-            listenable: widget.controller,
+            listenable: Listenable.merge([widget.controller, _search]),
             builder: (context, _) => Column(children: [
-              const _Header(),
+              ExcludeFocus(child: const _Header()),
               Divider(color: scheme.border),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: _CategoryTabs(
-                  selected: _category,
-                  onChanged: (value) => setState(() => _category = value),
+                child: PartSearchField(search: _search),
+              ),
+              if (!_search.active)
+                ExcludeFocus(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: _CategoryTabs(
+                      selected: _category,
+                      onChanged: (value) => setState(() => _category = value),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: ExcludeFocus(
+                  child: !_search.active
+                      ? _PartsGrid(
+                          category: _category,
+                          types: BrickCatalog.inCategory(_category),
+                          controller: widget.controller,
+                          input: widget.input,
+                          onPicked: _search.dismiss,
+                        )
+                      : _search.results.isEmpty
+                          ? const NoResults()
+                          : _PartsGrid(
+                              key: const ValueKey('resultados'),
+                              category: null,
+                              types: _search.results,
+                              controller: widget.controller,
+                              input: widget.input,
+                              onPicked: _search.dismiss,
+                            ),
                 ),
               ),
-              Expanded(child: _PartsGrid(
-                category: _category,
-                controller: widget.controller,
-                input: widget.input,
-              )),
               Divider(color: scheme.border),
-              _ColorSection(widget.controller),
+              ExcludeFocus(child: _ColorSection(widget.controller)),
             ]),
           ),
         ),
@@ -247,21 +280,26 @@ final class _CategoryChipState extends State<_CategoryChip> {
 
 final class _PartsGrid extends StatelessWidget {
   const _PartsGrid({
+    super.key,
     required this.category,
+    required this.types,
     required this.controller,
     required this.input,
+    required this.onPicked,
   });
 
-  final BrickCategory category;
+  /// Categoria que se muestra; nula en los resultados de busqueda.
+  final BrickCategory? category;
+  final List<BrickType> types;
   final AssemblyController controller;
   final ViewportInput input;
+  final VoidCallback onPicked;
 
   @override
   Widget build(BuildContext context) {
-    final types = BrickCatalog.inCategory(category);
     final color = Color(controller.selectedColor.argb);
     return CustomScrollView(
-      key: PageStorageKey(category),
+      key: PageStorageKey(category ?? 'resultados'),
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
@@ -279,6 +317,7 @@ final class _PartsGrid extends StatelessWidget {
                 selected: controller.selectedType == types[index],
                 controller: controller,
                 input: input,
+                onPicked: onPicked,
               ),
               childCount: types.length,
             ),
@@ -296,6 +335,7 @@ final class _PartCard extends StatefulWidget {
     required this.selected,
     required this.controller,
     required this.input,
+    required this.onPicked,
   });
 
   final BrickType type;
@@ -303,6 +343,7 @@ final class _PartCard extends StatefulWidget {
   final bool selected;
   final AssemblyController controller;
   final ViewportInput input;
+  final VoidCallback onPicked;
 
   @override
   State<_PartCard> createState() => _PartCardState();
@@ -324,11 +365,15 @@ final class _PartCardState extends State<_PartCard> {
       onExit: (_) => setState(() => _hover = false),
       // Pointer down crudo: la pieza se arrastra a la escena sin soltar.
       child: Listener(
-        onPointerDown: (event) => widget.input.pickFromPanel(
-          type,
-          touch: event.kind == PointerDeviceKind.touch,
-          spawnAxis: Axis.horizontal,
-        ),
+        onPointerDown: (event) {
+          // Al elegir una pieza el teclado se cierra.
+          widget.onPicked();
+          widget.input.pickFromPanel(
+            type,
+            touch: event.kind == PointerDeviceKind.touch,
+            spawnAxis: Axis.horizontal,
+          );
+        },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           decoration: BoxDecoration(

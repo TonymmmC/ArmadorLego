@@ -605,7 +605,8 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       Positioned(
         left: 8 + inset.left,
         right: 8 + inset.right,
-        bottom: 8 + inset.bottom,
+        // Con el teclado abierto la barra sube y los resultados quedan a la vista.
+        bottom: 8 + math.max(inset.bottom, MediaQuery.viewInsetsOf(context).bottom),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),

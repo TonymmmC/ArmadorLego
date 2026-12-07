@@ -16,10 +16,18 @@ final class FloatingPanel extends StatelessWidget {
     required this.child,
     required this.onClaim,
     this.padding = EdgeInsets.zero,
+    this.onClaimWheel,
+    this.excludeFocus = true,
   });
 
   final Widget child;
   final VoidCallback onClaim;
+
+  /// Si existe, la rueda sobre el panel la reclama y no llega a la escena.
+  final VoidCallback? onClaimWheel;
+
+  /// Falso en paneles con un campo de texto: ese panel decide que excluir.
+  final bool excludeFocus;
   final EdgeInsets padding;
 
   @override
@@ -27,7 +35,9 @@ final class FloatingPanel extends StatelessWidget {
     final scheme = ShadTheme.of(context).colorScheme;
     return Listener(
       onPointerDown: (_) => onClaim(),
+      onPointerSignal: onClaimWheel == null ? null : (_) => onClaimWheel!(),
       child: ExcludeFocus(
+        excluding: excludeFocus,
         child: DefaultTextStyle.merge(
           style: TextStyle(color: scheme.foreground),
           child: Container(
