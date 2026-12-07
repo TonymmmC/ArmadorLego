@@ -66,13 +66,19 @@ final class BrickScene implements ScenePicker {
   final three.Raycaster _raycaster = three.Raycaster();
   final List<three.Mesh> _baseplate = [];
   three.DirectionalLight? _sun;
+  three.DirectionalLight? _fill;
   int _builtBaseSize = 0;
   final List<three.Mesh> _fixedMeshes = [];
 
-  /// Piezas quietas dibujadas por tipo con una sola llamada. Las que se
-  /// tocan, mueven o resaltan salen del grupo y se dibujan como malla propia.
+  /// Todas las piezas se dibujan por grupos de (tipo, aspecto): una llamada
+  /// de dibujo por grupo, sin importar cuantas piezas tenga. La malla de cada
+  /// pieza no entra a la escena: guarda la pose y sirve para apuntar.
   final InstanceSlots _slots = InstanceSlots();
   final Map<String, _InstanceGroup> _groups = {};
+
+  /// Piezas que aun se acercan a su pose. Con la escena quieta esta vacio y
+  /// el cuadro no recorre las piezas.
+  final Set<_BrickVisual> _moving = {};
 
   /// Geometrias sin uso que se toleran antes de liberar memoria.
   static const int _spareParts = 8;
@@ -133,9 +139,11 @@ final class BrickScene implements ScenePicker {
       if (!_parts.has(brick.type.id)) continue;
       final created = !_visuals.containsKey(brick.id);
       final visual = _visualFor(brick);
-      final moved =
-          visual.retarget(brick, _lookOf(brick, highlighted), _materials);
-      if (moved) _settle(visual, rewrite: true);
+      final moved = visual.retarget(brick, _lookOf(brick, highlighted));
+      if (moved || created) {
+        _place(visual);
+        if (!visual.frozen) _moving.add(visual);
+      }
       changed |= created || moved;
     }
     final gone = _visuals.keys.where((id) => !alive.contains(id)).toList();
@@ -158,58 +166,47 @@ final class BrickScene implements ScenePicker {
     _parts.release(inUse);
   }
 
-  /// Mueve la pieza entre el grupo de instancias y la malla propia segun
-  /// este quieta o no. Con `rewrite` reescribe matriz y color en el grupo.
-  void _settle(_BrickVisual visual, {bool rewrite = false}) {
-    if (!visual.resting) {
-      if (visual.instanced) _leave(visual);
-      return;
-    }
-    if (!visual.instanced) {
-      _enter(visual);
-    } else if (rewrite) {
+  /// Deja la pieza en el grupo de su tipo y aspecto y escribe su pose y color.
+  void _place(_BrickVisual visual) {
+    final key = '${visual.type.id}|${visual.look.index}';
+    if (visual.groupKey != key) {
+      if (visual.groupKey != null) _unslot(visual);
+      final slot = _slots.add(visual.id, key);
+      final group = _groups.putIfAbsent(
+          key,
+          () => _InstanceGroup(_scene, _parts.geometryOf(visual.type),
+              _materials.of(0xFFFFFF, visual.look), visual.look));
+      group.ensure(slot + 1);
+      visual.groupKey = key;
+      _write(visual);
+      group.count = _slots.countOf(key);
+    } else {
       _write(visual);
     }
   }
 
-  void _enter(_BrickVisual visual) {
-    final slot = _slots.add(visual.id, visual.type.id);
-    final group = _groups.putIfAbsent(
-        visual.type.id,
-        () => _InstanceGroup(_scene, _parts.geometryOf(visual.type),
-            _materials.of(0xFFFFFF, BrickLook.normal)));
-    group.ensure(slot + 1);
-    visual.instanced = true;
-    _write(visual);
-    group.count = _slots.countOf(visual.type.id);
-    visual.mesh.removeFromParent();
-  }
-
-  /// Saca la pieza del grupo y la devuelve a la escena como malla propia.
-  void _leave(_BrickVisual visual) {
-    _unslot(visual);
-    _scene.add(visual.mesh);
-  }
-
   void _unslot(_BrickVisual visual) {
-    final typeId = visual.type.id;
+    final key = visual.groupKey;
+    if (key == null) return;
     final slot = _slots.slotOf(visual.id);
     final move = _slots.remove(visual.id);
-    visual.instanced = false;
-    final group = _groups[typeId];
+    visual.groupKey = null;
+    final group = _groups[key];
     if (group == null || slot < 0) return;
     if (move != null) group.copy(move.from, move.to);
-    final left = _slots.countOf(typeId);
+    final left = _slots.countOf(key);
     group.count = left;
     if (left == 0) {
       group.dispose();
-      _groups.remove(typeId);
+      _groups.remove(key);
     }
   }
 
   void _write(_BrickVisual visual) {
-    _groups[visual.type.id]!.write(
-        _slots.slotOf(visual.id), visual.mesh.matrix, visual.rgb);
+    // La pieza invalida se pinta toda de rojo: el color propio no cuenta.
+    final rgb = visual.look == BrickLook.invalid ? 0xFFFFFF : visual.rgb;
+    _groups[visual.groupKey]!
+        .write(_slots.slotOf(visual.id), visual.mesh.matrix, rgb);
   }
 
   /// Llamadas de dibujo y triangulos del ultimo cuadro, para `?fps=1`.
@@ -240,21 +237,18 @@ final class BrickScene implements ScenePicker {
       }
     }
     _materials.simple = governor.simpleMaterials;
+    // Una luz menos por pixel en calidad baja.
+    _fill?.visible = !governor.simpleMaterials;
     final ground = _materials.of(BrickPalette.green.rgb, BrickLook.normal);
     for (final plate in _baseplate) {
       plate.receiveShadow = size > 0;
       plate.material = ground;
     }
-    final white = _materials.of(0xFFFFFF, BrickLook.normal);
     for (final group in _groups.values) {
-      group.mesh.material = white;
+      group.mesh.material = _materials.of(0xFFFFFF, group.look);
     }
     _fixedVersion = -1;
     governor.markScene();
-    // Los materiales cambian: se reasignan en el siguiente sync.
-    for (final visual in _visuals.values) {
-      visual.invalidateLook();
-    }
     sync();
   }
 
@@ -264,14 +258,13 @@ final class BrickScene implements ScenePicker {
   }
 
   void tick(double dt) {
+    if (_moving.isEmpty) return;
     final t = 1 - math.exp(-_followSharpness * dt);
-    var moved = false;
-    for (final visual in _visuals.values) {
-      if (!visual.follow(t)) continue;
-      moved = true;
-      _settle(visual, rewrite: true);
+    for (final visual in _moving) {
+      if (visual.follow(t)) _write(visual);
     }
-    if (moved) governor.markScene();
+    _moving.removeWhere((visual) => visual.frozen);
+    governor.markScene();
   }
 
   /// True si la camara esta bajo el piso: desde ahi no se coloca nada.
@@ -360,6 +353,7 @@ final class BrickScene implements ScenePicker {
     _scene.add(sun);
     final fill = three.DirectionalLight(0xDDE6FF, 0.35);
     fill.position.setValues(-12, 8, -14);
+    _fill = fill;
     _scene.add(fill);
   }
 
@@ -469,8 +463,7 @@ final class BrickScene implements ScenePicker {
     if (existing != null && existing.type == brick.type) return existing;
     if (existing != null) _drop(brick.id);
     final visual = _BrickVisual(brick, _parts.geometryOf(brick.type),
-        _materials.of(brick.color.rgb, BrickLook.normal));
-    _scene.add(visual.mesh);
+        _materials.of(0xFFFFFF, BrickLook.normal));
     return _visuals[brick.id] = visual;
   }
 
@@ -493,8 +486,8 @@ final class BrickScene implements ScenePicker {
   void _drop(BrickId id) {
     final visual = _visuals.remove(id);
     if (visual == null) return;
-    if (visual.instanced) _unslot(visual);
-    visual.mesh.removeFromParent();
+    _moving.remove(visual);
+    _unslot(visual);
   }
 
   bool _onBaseplate(vm.Vector3 p) {
@@ -531,50 +524,41 @@ final class _BrickVisual {
     _goal.setFrom(worldPositionOf(brick));
     _goalYaw = yawOf(brick);
     _apply(_goal, _goalYaw);
+    _freeze();
   }
 
   final BrickType type;
   final BrickId id;
   final three.Mesh mesh;
-
-  /// Color de la pieza (sRGB) para el grupo de instancias.
-  int rgb = 0;
-
-  /// True mientras la dibuja su grupo de instancias y no su malla propia.
-  bool instanced = false;
-  bool _plainLook = true;
-
-  /// Quieta y sin resaltar: puede dibujarse con las demas de su tipo.
-  bool get resting => _frozen && _plainLook;
   final vm.Vector3 _goal = vm.Vector3.zero();
   double _goalYaw = 0;
   double _minY = 0, _maxY = 0, _radius = 0;
-  three.Material? _material;
 
-  /// Quieta: la matriz se fija y el motor no la recompone en cada cuadro.
+  /// Color de la pieza (sRGB) para el grupo de instancias.
+  int rgb = 0;
+  BrickLook look = BrickLook.normal;
+
+  /// Grupo de instancias que la dibuja ahora; null si ninguno.
+  String? groupKey;
+
+  /// Quieta: la matriz se fija y no hay nada que recomponer en cada cuadro.
+  bool get frozen => _frozen;
   bool _frozen = false;
 
-  /// Devuelve true si la pose o el material cambiaron.
-  bool retarget(PlacedBrick brick, BrickLook look, PlasticMaterials materials) {
+  /// Devuelve true si la pose, el color o el aspecto cambiaron.
+  bool retarget(PlacedBrick brick, BrickLook newLook) {
     final goal = worldPositionOf(brick);
     final yaw = yawOf(brick);
-    final material = materials.of(brick.color.rgb, look);
-    final changed = (goal - _goal).length2 > 1e-10 ||
-        yaw != _goalYaw ||
-        !identical(material, _material);
+    final posed = (goal - _goal).length2 > 1e-10 || yaw != _goalYaw;
+    final changed = posed || newLook != look || brick.color.rgb != rgb;
     if (!changed) return false;
-    if ((goal - _goal).length2 > 1e-10 || yaw != _goalYaw) _frozen = false;
+    if (posed) _frozen = false;
     rgb = brick.color.rgb;
-    _plainLook = look == BrickLook.normal;
+    look = newLook;
     _goal.setFrom(goal);
     _goalYaw = yaw;
-    _material = material;
-    mesh.material = material;
     return true;
   }
-
-  /// Fuerza que el siguiente `retarget` reasigne el material.
-  void invalidateLook() => _material = null;
 
   /// Avanza hacia la pose objetivo. Devuelve true si la malla se movio.
   bool follow(double t) {
@@ -599,6 +583,8 @@ final class _BrickVisual {
     mesh.matrixAutoUpdate = true;
     mesh.position.setValues(p.x + dx * t, p.y + dy * t, p.z + dz * t);
     mesh.rotation.y += dyaw * t;
+    // La malla no esta en la escena: nadie mas recompone su matriz.
+    mesh.updateMatrix();
     return true;
   }
 
@@ -659,7 +645,8 @@ final class _BrickVisual {
 
 /// Todas las piezas quietas de un tipo, dibujadas con una sola llamada.
 final class _InstanceGroup {
-  _InstanceGroup(this._scene, this._geometry, three.Material material)
+  _InstanceGroup(
+      this._scene, this._geometry, three.Material material, this.look)
       : _capacity = 16 {
     mesh = _create(material, _capacity);
     _scene.add(mesh);
@@ -667,6 +654,7 @@ final class _InstanceGroup {
 
   final three.Scene _scene;
   final three.BufferGeometry _geometry;
+  final BrickLook look;
   int _capacity;
   late three.InstancedMesh mesh;
 

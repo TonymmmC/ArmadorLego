@@ -75,6 +75,7 @@ await sleep(30000);
 const touch = (type, pts) => send('Input.dispatchTouchEvent', { type,
   touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })) });
 async function gesture(name, fingers, ms) {
+  logs.push('MARK ' + name);
   await evaluate('window.__raf.length=0');
   const t0 = Date.now();
   const cx = 206, cy = 420;
@@ -97,7 +98,19 @@ console.log(`reposo: ${(idle / 3).toFixed(1)} fps`);
 await gesture('un dedo', 1, 6000);
 await sleep(1500);
 await gesture('dos dedos', 2, 6000);
-const stats = logs.filter(l => l.startsWith('STATS')).slice(-3);
-if (stats.length) console.log(stats.join('\n'));
+// Promedio de las lineas STATS de cada fase (el contador solo escribe con ?fps=1).
+let phase = 'carga'; const acc = {};
+for (const l of logs) {
+  if (l.startsWith('MARK ')) { phase = l.slice(5); continue; }
+  if (!l.startsWith('STATS')) continue;
+  const num = re => Number((l.match(re) ?? [])[1]);
+  (acc[phase] ??= []).push({ fps: num(/FPS (\d+)/), dibujo: num(/dibujo ([\d.]+)/),
+    logica: num(/logica ([\d.]+)/), llamadas: num(/llamadas (\d+)/), tri: num(/triangulos (\d+)/),
+    escala: num(/escala ([\d.]+)/) });
+}
+for (const [name, rows] of Object.entries(acc)) {
+  const avg = k => (rows.reduce((a, r) => a + (r[k] || 0), 0) / rows.length).toFixed(1);
+  console.log(`  ${name}: dibujo ${avg('dibujo')} ms, logica ${avg('logica')} ms, llamadas ${avg('llamadas')}, triangulos ${avg('tri')}, escala ${avg('escala')} (${rows.length} muestras)`);
+}
 await send('Browser.close').catch(() => {});
 server.close(); process.exit(0);

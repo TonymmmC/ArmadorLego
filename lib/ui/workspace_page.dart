@@ -131,6 +131,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       dynamic texture, [double? dt]) async {
     final now = _clock.elapsedMicroseconds / 1e6;
     if (!_governor.shouldRender(now)) return;
+    if (_governor.updateScale(now)) await _applyScale();
     _scene?.prepareFrame();
     if (_showStats) _probe..reset()..start();
     await _three.render(scene, camera, texture, dt);
@@ -144,6 +145,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       _stats.value = 'FPS ${_governor.fps.round()}  '
           'calidad ${_governor.quality.name}  '
           'dpr ${_three.dpr.toStringAsFixed(2)}  '
+          'escala ${_governor.renderScale.toStringAsFixed(2)}  '
           'piezas ${_controller.assembly.brickCount}'
           '${draw == null ? '' : '  llamadas ${draw.$1}  triangulos ${draw.$2}'}'
           '  dibujo ${_drawMs.toStringAsFixed(1)} ms'
@@ -151,6 +153,21 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       // Salida para medir fuera de pantalla (consola del navegador).
       debugPrint('STATS ${_stats.value}');
     }
+  }
+
+  /// Un dedo en pantalla: se dibuja a menor escala hasta soltar.
+  void _markGesture() {
+    if (_touchFirst) _governor.markGesture(_clock.elapsedMicroseconds / 1e6);
+  }
+
+  /// Cambia la densidad del lienzo a la escala vigente, sin rehacer el arbol.
+  Future<void> _applyScale() async {
+    final size = _three.screenSize;
+    final media = MediaQuery.maybeOf(context);
+    if (size == null || media == null) return;
+    await fitCanvas(
+        _three, size, _governor.dprFor(media.devicePixelRatio));
+    _governor.markScene();
   }
 
   /// La calidad bajo sola: cambia densidad, sombras y materiales.
@@ -330,10 +347,14 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onKeyEvent: _input.onKey,
             child: Listener(
               onPointerDown: (event) {
+                _markGesture();
                 _focus.requestFocus();
                 _input.onPointerDown(event);
               },
-              onPointerMove: _input.onPointerMove,
+              onPointerMove: (event) {
+                _markGesture();
+                _input.onPointerMove(event);
+              },
               onPointerHover: _input.onPointerHover,
               onPointerUp: _input.onPointerUp,
               onPointerCancel: _input.onPointerCancel,

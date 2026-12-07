@@ -17,6 +17,9 @@ enum RenderQuality {
 /// - Las sombras se recalculan solo cuando cambia la escena, no la cámara.
 /// - Mide el tiempo entre cuadros seguidos y baja la calidad si el promedio
 ///   se mantiene bajo [minFps].
+/// - En pantallas táctiles dibuja a menor escala mientras hay un gesto
+///   ([gestureScale]) y a escala completa al soltar. Si aun asi los cuadros
+///   son lentos, baja la escala base de a pasos.
 /// - En pantallas táctiles arranca en calidad baja y sube a alta solo tras
 ///   [upSeconds] segundos de dibujo continuo sobre [upFps]. Si luego baja,
 ///   no vuelve a subir: evita el vaivén.
@@ -46,6 +49,41 @@ final class RenderGovernor {
 
   /// Segundos de dibujo continuo sobre [upFps] antes de subir la calidad.
   final double upSeconds;
+
+  /// Escala de dibujo mientras hay un gesto en pantallas táctiles.
+  static const double gestureScale = 0.6;
+
+  /// Segundos sin gesto antes de volver a la escala completa.
+  static const double gestureHold = 0.3;
+  static const double _scaleStep = 0.15;
+  static const double _minScale = 0.5;
+
+  double _baseScale = 1;
+  double _renderScale = 1;
+  double _lastGesture = -1e9;
+
+  /// Escala de dibujo vigente (1 = densidad completa).
+  double get renderScale => _renderScale;
+
+  /// Escala base sin contar el gesto.
+  double get baseScale => _baseScale;
+
+  /// Hay un gesto en curso o recién terminado, en `now` segundos.
+  void markGesture(double now) => _lastGesture = now;
+
+  double _desiredScale(double now) {
+    if (!touchFirst) return 1;
+    final gesture = now - _lastGesture < gestureHold ? gestureScale : 1.0;
+    return _baseScale * gesture;
+  }
+
+  /// Aplica la escala que corresponde a `now`. True si cambió.
+  bool updateScale(double now) {
+    final next = _desiredScale(now);
+    if ((next - _renderScale).abs() < 1e-9) return false;
+    _renderScale = next;
+    return true;
+  }
 
   RenderQuality _quality;
   final bool _locked;
@@ -81,7 +119,7 @@ final class RenderGovernor {
       RenderQuality.low => 1.0,
       RenderQuality.high => touchFirst ? 1.5 : 2.0,
     };
-    return math.max(1.0, math.min(deviceDpr, cap));
+    return math.max(_renderScale, math.min(deviceDpr, cap) * _renderScale);
   }
 
   /// Tamaño del mapa de sombras. 0 = sin sombras.
@@ -105,7 +143,10 @@ final class RenderGovernor {
 
   /// True si toca dibujar ahora. `now` en segundos.
   bool shouldRender(double now) =>
-      _viewDirty || _sceneDirty || now - _lastRender >= heartbeat;
+      _viewDirty ||
+      _sceneDirty ||
+      now - _lastRender >= heartbeat ||
+      (_desiredScale(now) - _renderScale).abs() > 1e-9;
 
   /// Entrega y limpia la marca de escena (para `shadowMap.needsUpdate`).
   bool consumeSceneDirty() {
@@ -136,7 +177,7 @@ final class RenderGovernor {
     _windowCount = 0;
     if (_locked) return;
     if (_quality == RenderQuality.low) {
-      _climb(seconds);
+      _lowWindow(seconds);
       return;
     }
     _slowWindows = _fps < minFps ? _slowWindows + 1 : 0;
@@ -146,6 +187,30 @@ final class RenderGovernor {
       _demoted = true;
       _setQuality(RenderQuality.low);
     }
+  }
+
+  /// En calidad baja: baja la escala base si los cuadros siguen lentos y la
+  /// sube de a pasos cuando sobran, antes de pensar en subir la calidad.
+  void _lowWindow(double seconds) {
+    if (_fps < minFps) {
+      _spareSeconds = 0;
+      _slowWindows++;
+      if (_slowWindows >= 2) {
+        _slowWindows = 0;
+        _baseScale = math.max(_minScale, _baseScale - _scaleStep);
+      }
+      return;
+    }
+    _slowWindows = 0;
+    if (_baseScale < 1) {
+      _spareSeconds = _fps >= upFps ? _spareSeconds + seconds : 0;
+      if (_spareSeconds >= upSeconds) {
+        _spareSeconds = 0;
+        _baseScale = math.min(1, _baseScale + _scaleStep);
+      }
+      return;
+    }
+    _climb(seconds);
   }
 
   /// Acumula tiempo con cuadros de sobra; un cuadro lento reinicia la cuenta.

@@ -162,4 +162,78 @@ void main() {
     }
     expect(g.quality, RenderQuality.low);
   });
+
+  test('con un gesto baja la escala y la restaura al soltar', () {
+    final g = make();
+    expect(g.renderScale, 1);
+    g.markGesture(10);
+    expect(g.updateScale(10.01), isTrue);
+    expect(g.renderScale, RenderGovernor.gestureScale);
+    expect(g.dprFor(3), closeTo(0.6, 1e-9));
+    // Dentro del margen sigue baja: no hay cambio.
+    expect(g.updateScale(10.2), isFalse);
+    // Pasado el margen pide volver a dibujar sin otro cambio de escena.
+    g.consumeSceneDirty();
+    g.rendered(10.3);
+    expect(g.shouldRender(10.4), isTrue);
+    expect(g.updateScale(10.4), isTrue);
+    expect(g.renderScale, 1);
+    expect(g.dprFor(3), 1.0);
+  });
+
+  test('en escritorio el gesto no cambia la escala', () {
+    final g = make(touch: false);
+    g.markGesture(5);
+    expect(g.updateScale(5.1), isFalse);
+    expect(g.renderScale, 1);
+  });
+
+  test('si en calidad baja siguen lentos, baja la escala base de a pasos', () {
+    final g = make();
+    var t = 0.0;
+    for (var i = 0; i < 45; i++) {
+      t += 0.066;
+      g.rendered(t);
+    }
+    expect(g.baseScale, closeTo(0.85, 1e-9));
+    for (var i = 0; i < 200; i++) {
+      t += 0.066;
+      g.rendered(t);
+    }
+    expect(g.baseScale, closeTo(0.5, 1e-9));
+    g.updateScale(t + 5);
+    expect(g.renderScale, closeTo(0.5, 1e-9));
+    expect(g.quality, RenderQuality.low);
+  });
+
+  test('la escala base se recupera antes de subir la calidad', () {
+    final g = make();
+    var t = 0.0;
+    for (var i = 0; i < 45; i++) {
+      t += 0.066;
+      g.rendered(t);
+    }
+    expect(g.baseScale, lessThan(1));
+    for (var i = 0; i < 400; i++) {
+      t += 1 / 60;
+      g.rendered(t);
+    }
+    expect(g.baseScale, 1);
+    expect(g.quality, RenderQuality.low);
+    for (var i = 0; i < 400; i++) {
+      t += 1 / 60;
+      g.rendered(t);
+    }
+    expect(g.quality, RenderQuality.high);
+  });
+
+  test('una calidad forzada no ajusta la escala base', () {
+    final g = RenderGovernor(touchFirst: true, forced: RenderQuality.low);
+    var t = 0.0;
+    for (var i = 0; i < 100; i++) {
+      t += 0.1;
+      g.rendered(t);
+    }
+    expect(g.baseScale, 1);
+  });
 }
