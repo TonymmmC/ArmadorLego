@@ -124,6 +124,8 @@ blanco que la app tine por color.
 
 **Vidrios.** Cinco vidrios llenan el hueco de las ventanas 60592, 60593, 60594, 2493b y 30185 con el mismo mecanismo que las hojas (`fillsOpeningOf`): misma huella y altura que la ventana, nacen en Cristal (47) y se recolorean con el grupo Transparentes. La malla flota sobre el piso de la ventana: `0 BASE_Y <y>` en `composite/<id>.ldr` fija ese plano. El vidrio de la ventana saliente va corrido un stud en z para centrarlo en el marco.
 
+**Minifigura.** Una sola pieza en Naturaleza, junto a los animales (`minifigura`, compuesta en `tools/ldraw2glb/composite/minifigura.ldr`): cadera 3815b, piernas 3816c y 3817c, torso con brazos y manos 76382 y cabeza 3626b. Huella 2x1 (sus pies). No se arma por partes y recolorear tine toda la figura de un color.
+
 **Studs por celda.** Cada pieza declara en que celdas tiene studs arriba. Un tile no
 tiene ninguno: no acepta piezas encima. Una pendiente solo los tiene en su fila alta.
 `tools/ldraw2glb/analyze.mjs` mide esas celdas sobre la malla LDraw, no se escriben a mano.
@@ -246,6 +248,7 @@ Cada pieza es una malla propia. La ciudad suma unas 485 mallas, el doble de llam
   - Caballo: pieza 4493c01, autor Willy Tschager [Holly-Wood]. [library.ldraw.org/library/official/parts/4493c01.dat](https://library.ldraw.org/library/official/parts/4493c01.dat)
   - Hojas de puerta: 60623, autor Alex Taylor [anathema]; 3644, autor James Jessiman.
   - Vidrios: 60601, autor Michael Heidemann [mikeheide]; 60602, autor Alex Taylor [anathema]; 86210, autor Magnus Forsberg [MagFors]; 2494, autor James Jessiman; 30186, autor Luis E. Fernandez [lfernand] (CC BY 2.0 y CC BY 4.0).
+  - Minifigura: cadera 3815b, autor Nils Schmidt [BlackBrick89]; piernas 3816c y 3817c, autor Max Martin Richter [MMR1988]; torso con brazos 76382, autor Magnus Forsberg [MagFors]; cabeza 3626b, autor Tore Eriksson [Tore_Eriksson].
   - Heno, valla y bebedero: cajas propias con los studs `stud.dat` y la caja `box.dat` de las primitivas LDraw.
 - Modelos de ejemplo: [Official Model Repository](https://library.ldraw.org/omr) de LDraw, licencia CC BY 4.0. Los archivos `.mpd` de `assets/examples/` conservan su encabezado original.
   - Dragon, Fenix y Serpiente marina: set 31161 Medieval Dragon (Creator 3-in-1), autor Philippe Hurbain [Philo]. [library.ldraw.org/omr/sets/5814](https://library.ldraw.org/omr/sets/5814)

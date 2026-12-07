@@ -1,4 +1,4 @@
-// Piezas de granja. El caballo es la 4493c01 de LDraw; el resto son piezas
+// Piezas de granja y la minifigura. El caballo es la 4493c01 de LDraw; el resto son piezas
 // compuestas de tools/ldraw2glb/composite (heno, valla, bebedero).
 import 'brick_catalog.dart';
 
@@ -12,4 +12,8 @@ final List<BrickType> farmParts = [
   BrickType(id: 'valla-1x4', name: 'Valla 1x4', width: 4, depth: 1, heightPlates: 6, category: BrickCategory.farm, studCells: [(0, 0), (3, 0)]),
   // Hueco abierto, sin studs arriba.
   BrickType(id: 'bebedero-2x4', name: 'Bebedero 2x4', width: 4, depth: 2, heightPlates: 3, category: BrickCategory.farm, studCells: []),
+  // Figura entera de una pieza, con la huella de sus dos pies. Va con los
+  // animales. Cadera, piernas, torso con brazos y cabeza salen de LDraw
+  // (tools/ldraw2glb/composite/minifigura.ldr). Un solo color para toda la figura.
+  BrickType(id: 'minifigura', name: 'Minifigura', width: 2, depth: 1, heightPlates: 12, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
 ];
