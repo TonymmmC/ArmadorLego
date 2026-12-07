@@ -845,6 +845,14 @@ final class ViewportInput {
   void _startStamping() {
     stamping.value = true;
     _controller.setHovered(null);
+    // Con un dedo no hay cursor: la huella aparece en el centro de la vista
+    // y cada toque en el tablero la lleva ahi y la coloca.
+    if (_touch && !viewport.isEmpty && _controller.drag == null) {
+      _controller.beginSpawn(quarterTurns: _stampTurns, silent: true);
+      _grabDelta = vm.Vector2.zero();
+      _lift = 0;
+      _dragAt(Offset(viewport.width / 2, viewport.height * 0.4));
+    }
   }
 
   void _rotate({required int turns}) {
