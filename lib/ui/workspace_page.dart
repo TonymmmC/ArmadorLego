@@ -143,6 +143,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       _rig.update(dt);
       scene.placeCamera(_rig.eye, _rig.target);
       scene.tick(dt);
+      _advanceReveal(dt);
       _input.flush();
       if (_showStats) {
         _logicMs += (_logicProbe.elapsedMicroseconds / 1000 - _logicMs) * 0.2;
@@ -260,10 +261,15 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   /// Reemplaza la escena por el texto (deshacible). Si no es valido, avisa y
   /// la escena actual queda intacta.
-  void _load(String source, {required String failure}) {
+  ///
+  /// Con `animate` y el modo Animado activo, las piezas se arman de a poco.
+  void _load(String source, {required String failure, bool animate = false}) {
     _input.stopStamping();
     try {
-      _controller.loadJson(source);
+      _controller.loadJson(source,
+          piecesPerSecond: animate && _settings.animateBuilds
+              ? _settings.buildSpeed.piecesPerSecond
+              : null);
     } on BuildFormatException catch (error) {
       _toast(failure, error.message);
       return;
@@ -288,7 +294,21 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   Future<void> _loadExample(ExampleModel model) async {
     final text = await rootBundle.loadString(model.asset);
     if (!mounted) return;
-    _load(text, failure: 'No se pudo cargar');
+    _load(text, failure: 'No se pudo cargar', animate: true);
+  }
+
+  double _lastSnap = -1;
+
+  /// Avanza el armado animado y suena el encaje a lo sumo 8 veces por segundo.
+  void _advanceReveal(double dt) {
+    if (!_controller.revealing) return;
+    final shown = _controller.advanceReveal(dt);
+    if (shown == 0) return;
+    final now = _clock.elapsedMicroseconds / 1e6;
+    if (now - _lastSnap >= 0.125) {
+      _lastSnap = now;
+      _sounds.play(AssemblyEvent.placed);
+    }
   }
 
   /// Tras cambiar la base: la camara se ajusta a la nueva medida.
@@ -402,6 +422,8 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onKeyEvent: _input.onKey,
             child: Listener(
               onPointerDown: (event) {
+                // Tocar la escena termina el armado animado.
+                _controller.skipReveal();
                 _markGesture();
                 _focus.requestFocus();
                 _input.onPointerDown(event);
@@ -439,6 +461,11 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           left: 12,
           top: 12 + MediaQuery.paddingOf(context).top,
           child: ModeChip(input: _input),
+        ),
+        Positioned(
+          left: 12,
+          top: 12 + MediaQuery.paddingOf(context).top,
+          child: SkipChip(controller: _controller),
         ),
         // Barra de pieza al pulgar: borde derecho, bajo la mitad de la altura.
         Positioned(

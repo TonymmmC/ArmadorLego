@@ -120,7 +120,7 @@ abstract final class BuildCodec {
       throw const BuildFormatException('Archivo no válido');
     }
     final color =
-        BrickPalette.all.where((c) => c.ldrawCode == colorCode).firstOrNull;
+        BrickPalette.every.where((c) => c.ldrawCode == colorCode).firstOrNull;
     if (color == null) {
       throw BuildFormatException('Color desconocido: $colorCode');
     }
@@ -239,7 +239,7 @@ abstract final class BuildCodec {
     final type = BrickCatalog.all.where((type) => type.id == part).firstOrNull;
     if (type == null) throw BuildFormatException('Pieza desconocida: $part');
     final color =
-        BrickPalette.all.where((c) => c.ldrawCode == colorCode).firstOrNull;
+        BrickPalette.every.where((c) => c.ldrawCode == colorCode).firstOrNull;
     if (color == null) {
       throw BuildFormatException('Color desconocido: $colorCode');
     }

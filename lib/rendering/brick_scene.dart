@@ -113,6 +113,9 @@ final class BrickScene implements ScenePicker {
 
   bool _erasing = false;
 
+  /// Altura desde la que cae cada pieza al armar un ejemplo.
+  static const double revealDrop = 5;
+
   /// Alto, en studs, al que flota el grupo tomado con un dedo.
   static const double carryLift = 0.8;
   _InstanceGroup? _footprint;
@@ -234,6 +237,8 @@ final class BrickScene implements ScenePicker {
       if (!_parts.has(brick.type.id)) continue;
       final created = !_visuals.containsKey(brick.id);
       final visual = _visualFor(brick);
+      // Armado animado: la pieza nueva cae desde arriba hasta su lugar.
+      if (created && _controller.revealing) visual.dropFrom(revealDrop);
       final lift = _carrying && dragged.contains(brick.id) ? carryLift : 0.0;
       final moved = visual.retarget(brick, _lookOf(brick, highlighted), lift);
       if (moved || created) {
@@ -314,14 +319,15 @@ final class BrickScene implements ScenePicker {
 
   /// Deja la pieza en el grupo de su tipo y aspecto y escribe su pose y color.
   void _place(_BrickVisual visual) {
-    final key = '${visual.type.id}|${visual.look.index}';
+    final key = '${visual.type.id}|${visual.look.index}|${visual.glass ? 'v' : 'o'}';
     if (visual.groupKey != key) {
       if (visual.groupKey != null) _unslot(visual);
       final slot = _slots.add(visual.id, key);
       final group = _groups.putIfAbsent(
           key,
           () => _InstanceGroup(_scene, _parts.geometryOf(visual.type),
-              _materials.of(0xFFFFFF, visual.look), visual.look));
+              _groupMaterial(visual.glass, visual.look), visual.look,
+              glass: visual.glass));
       group.ensure(slot + 1);
       visual.groupKey = key;
       _write(visual);
@@ -330,6 +336,11 @@ final class BrickScene implements ScenePicker {
       _write(visual);
     }
   }
+
+  three.Material _groupMaterial(bool glass, BrickLook look) =>
+      glass && look != BrickLook.invalid
+          ? _materials.glass(look)
+          : _materials.of(0xFFFFFF, look);
 
   void _unslot(_BrickVisual visual) {
     final key = visual.groupKey;
@@ -403,7 +414,7 @@ final class BrickScene implements ScenePicker {
       plate.material = ground;
     }
     for (final group in _groups.values) {
-      group.mesh.material = _materials.of(0xFFFFFF, group.look);
+      group.mesh.material = _groupMaterial(group.glass, group.look);
     }
     _fixedVersion = -1;
     governor.markScene();
@@ -718,6 +729,9 @@ final class _BrickVisual {
 
   /// Color de la pieza (sRGB) para el grupo de instancias.
   int rgb = 0;
+
+  /// Vidrio: va a un grupo aparte, dibujado despues de los opacos.
+  bool glass = false;
   BrickLook look = BrickLook.normal;
 
   /// Grupo de instancias que la dibuja ahora; null si ninguno.
@@ -732,10 +746,14 @@ final class _BrickVisual {
     final goal = worldPositionOf(brick)..y += lift;
     final yaw = yawOf(brick);
     final posed = (goal - _goal).length2 > 1e-10 || yaw != _goalYaw;
-    final changed = posed || newLook != look || brick.color.rgb != rgb;
+    final changed = posed ||
+        newLook != look ||
+        brick.color.rgb != rgb ||
+        brick.color.transparent != glass;
     if (!changed) return false;
     if (posed) _frozen = false;
     rgb = brick.color.rgb;
+    glass = brick.color.transparent;
     look = newLook;
     _goal.setFrom(goal);
     _goalYaw = yaw;
@@ -768,6 +786,14 @@ final class _BrickVisual {
     // La malla no esta en la escena: nadie mas recompone su matriz.
     mesh.updateMatrix();
     return true;
+  }
+
+  /// Coloca la malla `height` por encima de su lugar; `follow` la baja.
+  void dropFrom(double height) {
+    _apply(_goal + vm.Vector3(0, height, 0), _goalYaw);
+    mesh.matrixAutoUpdate = true;
+    mesh.updateMatrix();
+    _frozen = false;
   }
 
   void _freeze() {
@@ -828,11 +854,15 @@ final class _BrickVisual {
 /// Todas las piezas quietas de un tipo, dibujadas con una sola llamada.
 final class _InstanceGroup {
   _InstanceGroup(
-      this._scene, this._geometry, three.Material material, this.look)
+      this._scene, this._geometry, three.Material material, this.look,
+      {this.glass = false})
       : _capacity = 16 {
     mesh = _create(material, _capacity);
     _scene.add(mesh);
   }
+
+  /// Vidrio: se dibuja despues de los opacos.
+  final bool glass;
 
   final three.Scene _scene;
   final three.BufferGeometry _geometry;
@@ -851,8 +881,10 @@ final class _InstanceGroup {
     final instanced = three.InstancedMesh(_geometry, material, capacity)
       ..instanceColor = three.InstancedBufferAttribute(
           Float32List(capacity * 3), 3, false)
-      ..castShadow = true
+      // El vidrio no hace sombra y se ordena despues de los opacos.
+      ..castShadow = !glass
       ..receiveShadow = true
+      ..renderOrder = glass ? 10 : 0
       // Sin esfera envolvente propia: el motor la tomaria de la geometria.
       ..frustumCulled = false
       ..matrixAutoUpdate = false;

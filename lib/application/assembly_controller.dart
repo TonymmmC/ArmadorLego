@@ -12,6 +12,7 @@ import '../domain/grid.dart';
 import '../domain/ldraw_import.dart';
 import '../domain/placed_brick.dart';
 import '../domain/placement_solver.dart';
+import 'build_reveal.dart';
 
 /// Hechos que la UI puede querer comunicar (sonido, vibracion, analitica).
 enum AssemblyEvent { picked, placed, rejected, rotated, removed, undone, redone }
@@ -121,9 +122,35 @@ final class AssemblyController extends ChangeNotifier {
   /// Piezas a dibujar: las fijas mas la vista previa del arrastre.
   Iterable<PlacedBrick> get sceneBricks sync* {
     final dragged = draggedIds;
-    yield* assembly.bricks.where((brick) => !dragged.contains(brick.id));
+    final reveal = _reveal;
+    yield* assembly.bricks.where((brick) =>
+        !dragged.contains(brick.id) &&
+        (reveal == null || reveal.contains(brick.id)));
     final drag = _drag;
     if (drag != null && drag.isVisible) yield* drag.placement.group.members;
+  }
+
+  BuildReveal? _reveal;
+
+  /// Hay un armado animado en curso: faltan piezas por aparecer.
+  bool get revealing => _reveal != null;
+
+  /// Avanza el armado animado `dt` segundos. Devuelve cuantas piezas
+  /// aparecieron en este paso.
+  int advanceReveal(double dt) {
+    final reveal = _reveal;
+    if (reveal == null) return 0;
+    final shown = reveal.advance(dt);
+    if (reveal.done) _reveal = null;
+    if (shown.isNotEmpty || _reveal == null) notifyListeners();
+    return shown.length;
+  }
+
+  /// Termina el armado animado: todas las piezas quedan visibles.
+  void skipReveal() {
+    if (_reveal == null) return;
+    _reveal = null;
+    notifyListeners();
   }
 
   void selectType(BrickType type) => _update(() => _selectedType = type);
@@ -378,10 +405,15 @@ final class AssemblyController extends ChangeNotifier {
   /// lanza [BuildFormatException] y la escena queda intacta. Con
   /// `undoable` el reemplazo es una sola edicion que se puede deshacer;
   /// sin el, es el estado inicial (restaurar al abrir).
-  void loadJson(String source, {bool undoable = true}) {
+  ///
+  /// Con `piecesPerSecond` las piezas aparecen de a poco, de abajo hacia
+  /// arriba. El deshacer es el mismo: un solo paso hasta el estado anterior.
+  void loadJson(String source,
+      {bool undoable = true, double? piecesPerSecond}) {
     final spec = BuildCodec.readBase(source);
     final loaded = BuildCodec.decode(source, baseplate: spec.box);
-    _replaceAll(spec, loaded, BuildCodec.readFixed(source), undoable: undoable);
+    _replaceAll(spec, loaded, BuildCodec.readFixed(source),
+        undoable: undoable, piecesPerSecond: piecesPerSecond);
   }
 
   /// Reemplaza la construccion por un modelo LDraw (`.ldr` o `.mpd`).
@@ -394,7 +426,8 @@ final class AssemblyController extends ChangeNotifier {
   }
 
   void _replaceAll(BaseSpec spec, List<PlacedBrick> loaded, List<FixedPiece> fixed,
-      {required bool undoable}) {
+      {required bool undoable, double? piecesPerSecond}) {
+    _reveal = null;
     final fresh = [
       for (final brick in loaded)
         PlacedBrick(
@@ -425,15 +458,20 @@ final class AssemblyController extends ChangeNotifier {
       assembly.apply(edit);
       _revision++;
     }
+    if (piecesPerSecond != null && assembly.brickCount > 0) {
+      _reveal = BuildReveal(assembly.bricks, piecesPerSecond: piecesPerSecond);
+    }
     _emit(AssemblyEvent.placed);
     notifyListeners();
   }
 
   void undo() {
+    _reveal = null;
     if (_drag == null) _replay(_history.undo(), AssemblyEvent.undone);
   }
 
   void redo() {
+    _reveal = null;
     if (_drag == null) _replay(_history.redo(), AssemblyEvent.redone);
   }
 
@@ -447,6 +485,7 @@ final class AssemblyController extends ChangeNotifier {
   }
 
   void _commit(BuildEdit edit) {
+    _reveal = null;
     assembly.apply(edit);
     _history.record(edit);
     _revision++;

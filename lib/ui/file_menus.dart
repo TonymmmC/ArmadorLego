@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../application/app_settings.dart';
 import '../application/assembly_controller.dart';
 import '../application/example_models.dart';
 
@@ -15,8 +16,12 @@ final class FileMenus extends StatelessWidget {
     required this.onExample,
     required this.onDone,
     this.onAddBuild,
+    this.settings,
     this.size = 32,
   });
+
+  /// Modo y velocidad del armado animado de los ejemplos.
+  final AppSettings? settings;
 
   final AssemblyController controller;
   final VoidCallback onNew;
@@ -35,17 +40,26 @@ final class FileMenus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
+        listenable: Listenable.merge([controller, ?settings]),
         builder: (context, _) {
           final hasBricks = controller.assembly.brickCount > 0 ||
               controller.assembly.fixed.isNotEmpty;
           final itemHeight = size > 32 ? 44.0 : null;
           Widget item(IconData icon, String label, VoidCallback onPressed,
-                  {bool enabled = true, String? hint}) =>
+                  {bool enabled = true, String? hint, bool? checked}) =>
               ShadContextMenuItem(
                 enabled: enabled,
                 height: itemHeight,
                 leading: Icon(icon, size: 16),
+                // El tick va en su propia columna fija, a la derecha.
+                trailing: checked == null
+                    ? null
+                    : SizedBox(
+                        width: 16,
+                        child: checked
+                            ? const Icon(LucideIcons.check, size: 14)
+                            : null,
+                      ),
                 onPressed: () {
                   onPressed();
                   onDone();
@@ -81,6 +95,24 @@ final class FileMenus extends StatelessWidget {
               items: [
                 for (final model in ExampleModel.all)
                   item(_exampleIcon(model), model.name, () => onExample(model)),
+                if (settings != null) ...[
+                  const ShadSeparator.horizontal(
+                      margin: EdgeInsets.symmetric(vertical: 4)),
+                  item(LucideIcons.play, 'Animado',
+                      () => settings!.setAnimateBuilds(true),
+                      checked: settings!.animateBuilds),
+                  item(LucideIcons.zap, 'Al instante',
+                      () => settings!.setAnimateBuilds(false),
+                      checked: !settings!.animateBuilds),
+                  if (settings!.animateBuilds) ...[
+                    const ShadSeparator.horizontal(
+                        margin: EdgeInsets.symmetric(vertical: 4)),
+                    for (final speed in BuildSpeed.values)
+                      item(LucideIcons.gauge, speed.label,
+                          () => settings!.setBuildSpeed(speed),
+                          checked: settings!.buildSpeed == speed),
+                  ],
+                ],
               ],
             ),
           ]);

@@ -273,20 +273,27 @@ abstract final class LdrawImporter {
     );
   }
 
+  /// Codigos LDraw de color transparente.
+  static const Set<int> _glassCodes = {
+    33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 52, 54, 57,
+  };
+
   /// Color mas cercano de la paleta del catalogo.
   static BrickColor colorFor(int code) {
-    for (final c in BrickPalette.all) {
+    for (final c in BrickPalette.every) {
       if (c.ldrawCode == code) return c;
     }
+    // Un vidrio de otro tinte va al transparente mas parecido.
+    final glass = _glassCodes.contains(code);
     final int rgb;
     if (code >= 0x2000000) {
       rgb = code & 0xFFFFFF;
     } else {
       rgb = ldrawColorRgb[code] ?? BrickPalette.grey.rgb;
     }
-    BrickColor best = BrickPalette.grey;
+    BrickColor best = glass ? BrickPalette.transClear : BrickPalette.grey;
     var bestDistance = double.infinity;
-    for (final c in BrickPalette.all) {
+    for (final c in glass ? BrickPalette.transparent : BrickPalette.all) {
       final dr = ((c.rgb >> 16) & 0xFF) - ((rgb >> 16) & 0xFF);
       final dg = ((c.rgb >> 8) & 0xFF) - ((rgb >> 8) & 0xFF);
       final db = (c.rgb & 0xFF) - (rgb & 0xFF);

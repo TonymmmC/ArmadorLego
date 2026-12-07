@@ -6,6 +6,7 @@ import '../application/assembly_controller.dart';
 import '../domain/brick_catalog.dart';
 import '../interaction/viewport_input.dart';
 import 'brick_icon.dart';
+import 'color_dot.dart';
 import 'panel.dart';
 
 /// Catalogo de piezas y colores. Tambien es la papelera al arrastrar.
@@ -432,6 +433,28 @@ final class _ColorSection extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: 10),
+            const PanelLabel('Transparentes'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final color in BrickPalette.transparent)
+                  ShadTooltip(
+                    builder: (_) => Text(color.name),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => controller.selectColor(color),
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: _Swatch(
+                            color, selected: controller.selectedColor == color),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       );
@@ -458,13 +481,7 @@ final class _Swatch extends StatelessWidget {
           width: 1.5,
         ),
       ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Color(color.argb),
-          border: Border.all(color: const Color(0x1F000000)),
-        ),
-      ),
+      child: ColorDot(color: color),
     );
   }
 }

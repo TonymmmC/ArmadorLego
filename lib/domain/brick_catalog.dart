@@ -103,11 +103,15 @@ final class BrickType {
 
 /// Color oficial LDraw (`LDConfig.ldr`).
 final class BrickColor {
-  const BrickColor(this.ldrawCode, this.name, this.rgb);
+  const BrickColor(this.ldrawCode, this.name, this.rgb,
+      {this.transparent = false});
 
   final int ldrawCode;
   final String name;
   final int rgb;
+
+  /// Vidrio: se dibuja con opacidad parcial y sin escribir profundidad.
+  final bool transparent;
 
   int get argb => 0xFF000000 | rgb;
 }
@@ -274,6 +278,29 @@ abstract final class BrickPalette {
   static const darkBlue = BrickColor(272, 'Azul oscuro', 0x19325A);
   static const darkOrange = BrickColor(484, 'Naranja oscuro', 0xA95500);
 
+  // Transparentes LDraw (LDConfig.ldr).
+  static const transClear =
+      BrickColor(47, 'Cristal', 0xFCFCFC, transparent: true);
+  static const transLightBlue =
+      BrickColor(43, 'Vidrio celeste', 0xAEE9EF, transparent: true);
+  static const transRed =
+      BrickColor(36, 'Vidrio rojo', 0xC91A09, transparent: true);
+  static const transYellow =
+      BrickColor(46, 'Vidrio amarillo', 0xF5CD2F, transparent: true);
+  static const transGreen =
+      BrickColor(34, 'Vidrio verde', 0x237841, transparent: true);
+  static const transBlack =
+      BrickColor(40, 'Vidrio humo', 0x635F52, transparent: true);
+
+  /// Grupo "Transparentes" de la paleta.
+  static const List<BrickColor> transparent = [
+    transClear, transLightBlue, transRed, transYellow, transGreen, transBlack,
+  ];
+
+  /// Opacidad con la que se dibujan los transparentes.
+  static const double glassOpacity = 0.5;
+
+  /// Colores opacos. Los transparentes van aparte, en [transparent].
   static const List<BrickColor> all = [
     red, orange, yellow, lime, green, darkGreen,
     mediumBlue, blue, brightPink, magenta, reddishBrown, tan,
@@ -281,6 +308,9 @@ abstract final class BrickPalette {
     darkRed, darkTan, darkBlue, darkOrange,
   ];
 
+  /// Opacos y transparentes.
+  static List<BrickColor> get every => [...all, ...transparent];
+
   static BrickColor byCode(int code) =>
-      all.firstWhere((color) => color.ldrawCode == code);
+      every.firstWhere((color) => color.ldrawCode == code);
 }

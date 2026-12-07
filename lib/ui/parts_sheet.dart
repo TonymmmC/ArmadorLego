@@ -6,6 +6,7 @@ import '../application/assembly_controller.dart';
 import '../domain/brick_catalog.dart';
 import '../interaction/viewport_input.dart';
 import 'brick_icon.dart';
+import 'color_dot.dart';
 import 'panel.dart';
 import 'ui_scale.dart';
 import 'parts_panel.dart' show Divider;
@@ -213,6 +214,20 @@ final class _PartsSheetState extends State<PartsSheet> {
               selected: widget.controller.selectedColor == color,
               onTap: () => widget.controller.selectColor(color),
             ),
+          // Separador del grupo de vidrios.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+            child: SizedBox(
+              width: 1,
+              child: ColoredBox(color: ShadTheme.of(context).colorScheme.border),
+            ),
+          ),
+          for (final color in BrickPalette.transparent)
+            _Swatch(
+              color,
+              selected: widget.controller.selectedColor == color,
+              onTap: () => widget.controller.selectColor(color),
+            ),
         ],
       );
 }
@@ -365,13 +380,7 @@ final class _Swatch extends StatelessWidget {
                 width: 1.5,
               ),
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Color(color.argb),
-                border: Border.all(color: const Color(0x1F000000)),
-              ),
-            ),
+            child: ColorDot(color: color),
           ),
         ),
       ),

@@ -105,6 +105,7 @@ final class PlasticMaterials {
   }
 
   final Map<(int, BrickLook), three.Material> _cache = {};
+  final Map<BrickLook, three.Material> _glass = {};
   bool _simple = false;
 
   bool get simple => _simple;
@@ -113,6 +114,29 @@ final class PlasticMaterials {
     if (value == _simple) return;
     _simple = value;
     _cache.clear();
+    _glass.clear();
+  }
+
+  /// Material de los vidrios: blanco, con opacidad parcial y sin escribir
+  /// profundidad, para que se vea lo que hay detras. El color de cada pieza
+  /// llega por instancia. Se dibujan despues de los opacos.
+  three.Material glass(BrickLook look) =>
+      _glass.putIfAbsent(look, () => _createGlass(look));
+
+  three.Material _createGlass(BrickLook look) {
+    final map = <String, dynamic>{
+      'color': _linear(0xFFFFFF),
+      'emissive': _linear(_emissiveFor(look)),
+      'transparent': true,
+      'opacity': BrickPalette.glassOpacity,
+      'depthWrite': false,
+    };
+    if (_simple) return three.MeshLambertMaterial.fromMap(map);
+    return three.MeshPhongMaterial.fromMap({
+      ...map,
+      'shininess': 90.0,
+      'specular': _linear(0x6A6A6A),
+    });
   }
 
   three.Material of(int rgb, BrickLook look) =>

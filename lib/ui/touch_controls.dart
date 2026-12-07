@@ -415,6 +415,7 @@ final class _CompactBarState extends State<CompactBar> {
             onDownload: widget.onDownload,
             onExample: widget.onExample,
             onAddBuild: widget.onAddBuild,
+            settings: widget.settings,
             onDone: () {},
             size: UiScale.target(context, 48),
           ),
@@ -571,4 +572,52 @@ final class _MenuHeading extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Salta al final del armado animado. Solo se ve mientras arma.
+final class SkipChip extends StatelessWidget {
+  const SkipChip({super.key, required this.controller});
+
+  final AssemblyController controller;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          if (!controller.revealing) return const SizedBox.shrink();
+          final theme = ShadTheme.of(context);
+          final scheme = theme.colorScheme;
+          return GestureDetector(
+            onTap: controller.skipReveal,
+            child: Semantics(
+              button: true,
+              label: 'Saltar',
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.foreground,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 3)),
+                  ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(LucideIcons.skipForward,
+                        size: 18, color: scheme.background),
+                    const SizedBox(width: 6),
+                    Text('Saltar',
+                        style: theme.textTheme.small.copyWith(
+                            color: scheme.background,
+                            fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        },
+      );
 }

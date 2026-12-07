@@ -60,7 +60,8 @@ final class Toolbar extends StatelessWidget {
         onClaim: onClaim,
         padding: const EdgeInsets.all(6),
         child: ListenableBuilder(
-          listenable: Listenable.merge([controller, soundEnabled, erasing]),
+          listenable: Listenable.merge(
+              [controller, soundEnabled, erasing, ?settings]),
           builder: (context, _) {
             return Row(mainAxisSize: MainAxisSize.min, children: [
               FileMenus(
@@ -70,6 +71,7 @@ final class Toolbar extends StatelessWidget {
                 onDownload: onDownload,
                 onExample: onExample,
                 onAddBuild: onAddBuild,
+                settings: settings,
                 onDone: onDone,
               ),
               _action(LucideIcons.undo2, 'Deshacer  Ctrl+Z',
