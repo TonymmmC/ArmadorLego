@@ -130,9 +130,6 @@ final class _Header extends StatelessWidget {
           Text('Armador LEGO 3D',
               style: theme.textTheme.large.copyWith(
                   fontSize: 17, fontWeight: FontWeight.w600, height: 1.2)),
-          const SizedBox(height: 3),
-          Text('Arrastra una pieza a la placa',
-              style: theme.mutedText.copyWith(fontSize: 13)),
         ],
         ),
       ),
@@ -164,10 +161,24 @@ final class _CategoryTabs extends StatelessWidget {
         for (final category in BrickCategory.values)
           ShadOption<BrickCategory>(
             value: category,
+            // El tick va en su propia columna a la derecha, fija en todas las
+            // filas; el numero queda a su izquierda, alineado a la derecha.
+            selectedIcon: const SizedBox.shrink(),
             child: Row(children: [
               Expanded(child: Text(category.label)),
-              Text('${BrickCatalog.inCategory(category).length}',
-                  style: theme.mutedText.copyWith(fontSize: 12)),
+              SizedBox(
+                width: 32,
+                child: Text('${BrickCatalog.inCategory(category).length}',
+                    textAlign: TextAlign.right,
+                    style: theme.mutedText.copyWith(fontSize: 12)),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 16,
+                child: category == selected
+                    ? const Icon(LucideIcons.check, size: 16)
+                    : null,
+              ),
             ]),
           ),
       ],
@@ -485,12 +496,9 @@ final class _TrashOverlay extends StatelessWidget {
             child: Icon(LucideIcons.trash2, size: 22, color: scheme.background),
           ),
           const SizedBox(height: 14),
-          Text('Suelta aqui para quitar',
+          Text('Quitar',
               style: theme.textTheme.small
                   .copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text('Tambien se quitan las piezas de encima',
-              style: theme.mutedText.copyWith(fontSize: 12)),
         ]),
       ),
       ),

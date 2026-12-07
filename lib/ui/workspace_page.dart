@@ -271,13 +271,19 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     _frameBuild();
   }
 
-  Future<void> _importFile() async {
-    final text = await pickTextFile();
+  /// Abre un archivo y reemplaza la construccion: JSON guardado o modelo
+  /// LDraw (`.ldr`, `.mpd`, `.dat`).
+  Future<void> _openFile() async {
+    final text = await pickTextFile(accept: '.json,.ldr,.mpd,.dat,.txt');
     if (text == null || !mounted) return;
-    _load(text, failure: 'No se pudo importar');
+    if (text.trimLeft().startsWith('{')) {
+      _load(text, failure: 'No se pudo abrir');
+    } else {
+      _importLdraw(text);
+    }
   }
 
-  void _exportFile() => downloadText('construccion.json', _controller.exportJson());
+  void _downloadFile() => downloadText('construccion.json', _controller.exportJson());
 
   Future<void> _loadExample(ExampleModel model) async {
     final text = await rootBundle.loadString(model.asset);
@@ -285,16 +291,13 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     _load(text, failure: 'No se pudo cargar');
   }
 
-  /// Cambia la placa base y deja la camara a la medida.
-  void _setBaseSize(int studs) {
+  /// Tras cambiar la base: la camara se ajusta a la nueva medida.
+  void _onBaseChanged() {
     _input.stopStamping();
-    _controller.setBaseSize(studs);
-    _rig.frame(vm.Vector3.zero(), studs * 1.4 + 6);
+    _rig.frame(vm.Vector3.zero(), _controller.baseSize * 1.4 + 6);
   }
 
-  Future<void> _importLdraw() async {
-    final text = await pickTextFile(accept: '.ldr,.mpd,.dat,.txt');
-    if (text == null || !mounted) return;
+  void _importLdraw(String text) {
     _input.stopStamping();
     try {
       final result = _controller.importLdraw(text);
@@ -334,7 +337,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           _toast('No se pudo agregar', 'Sin piezas');
         case AddBuildStatus.tooBig:
           _toast('No cabe en la base',
-              '${result.widthStuds}×${result.depthStuds} studs; la base es ${_controller.baseSize}×${_controller.baseSize}');
+              '${result.widthStuds}×${result.depthStuds} studs; la base es ${_controller.base.width}×${_controller.base.depth}');
       }
     } on BuildFormatException catch (error) {
       _toast('No se pudo agregar', error.message);
@@ -500,13 +503,12 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             if (_showParts) _showHelp = false;
           }),
           onNew: _newBuild,
-          onImport: _importFile,
-          onExport: _exportFile,
+          onOpen: _openFile,
+          onDownload: _downloadFile,
           onExample: _loadExample,
-          onImportLdraw: _importLdraw,
           onAddBuild: _addBuild,
-          onBaseSize: _setBaseSize,
           settings: _settings,
+          onBaseChanged: _onBaseChanged,
         ),
       ),
       if (_showParts)
@@ -606,16 +608,15 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             onClaim: _input.claimUi,
             onDone: _focus.requestFocus,
             onNew: _newBuild,
-            onImport: _importFile,
-            onExport: _exportFile,
+            onOpen: _openFile,
+            onDownload: _downloadFile,
             onExample: _loadExample,
-            onImportLdraw: _importLdraw,
             onAddBuild: _addBuild,
-            onBaseSize: _setBaseSize,
             onToggleHelp: () => setState(() => _showHelp = !_showHelp),
             erasing: _input.erasing,
             onToggleErase: _input.toggleErase,
             settings: _settings,
+            onBaseChanged: _onBaseChanged,
           ),
         ),
         Positioned(
@@ -667,7 +668,7 @@ final class _LoadingCover extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const ShadProgress(minHeight: 4),
             const SizedBox(height: 14),
-            Text('Cargando piezas LDraw...',
+            Text('Cargando',
                 style: theme.mutedText.copyWith(fontSize: 13)),
           ]),
         ),

@@ -30,7 +30,7 @@ final class SettingsMenu extends StatelessWidget {
                   onPicked?.call();
                 },
               ),
-            const _Heading('Tamaño'),
+            const _Heading('Interfaz'),
             for (final size in UiSize.values)
               _Choice(
                 label: size.label,
@@ -87,12 +87,13 @@ final class _Choice extends StatelessWidget {
         child: ShadButton.ghost(
           width: double.infinity,
           height: 40,
-          mainAxisAlignment: MainAxisAlignment.start,
-          leading: SizedBox(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          onPressed: onPressed,
+          // El tick va en su propia columna fija, a la derecha.
+          trailing: SizedBox(
             width: 18,
             child: selected ? const Icon(LucideIcons.check, size: 16) : null,
           ),
-          onPressed: onPressed,
           child: Text(label),
         ),
       );

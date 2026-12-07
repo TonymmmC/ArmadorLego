@@ -32,8 +32,8 @@ enum QualityChoice {
 
 /// Tamano de la interfaz. `large` es el tamano original.
 enum UiSize {
-  small('Pequeño', 0.72),
-  medium('Mediano', 0.85),
+  small('Pequeña', 0.72),
+  medium('Mediana', 0.85),
   large('Grande', 1.0);
 
   const UiSize(this.label, this.factor);

@@ -5,6 +5,7 @@ import 'package:three_js/three_js.dart' as three;
 import 'package:vector_math/vector_math_64.dart' as vm;
 
 import '../application/assembly_controller.dart';
+import '../domain/assembly.dart';
 import '../domain/brick_catalog.dart';
 import '../domain/fixed_piece.dart';
 import '../domain/catalog_extra.dart';
@@ -68,7 +69,7 @@ final class BrickScene implements ScenePicker {
   three.DirectionalLight? _sun;
   three.DirectionalLight? _fill;
   three.HemisphereLight? _hemi;
-  int _builtBaseSize = 0;
+  BaseSpec? _builtBase;
   final List<three.Mesh> _fixedMeshes = [];
 
   /// Todas las piezas se dibujan por grupos de (tipo, aspecto): una llamada
@@ -131,8 +132,8 @@ final class BrickScene implements ScenePicker {
     _three.camera = three.PerspectiveCamera(
         42, _three.width / _three.height, 0.1, 400);
     _addLights();
-    if (!_flatBaseplate) {
-      await _parts.load([_baseplatePartFor(_controller.baseSize)]);
+    if (_realBaseplate) {
+      await _parts.load([_baseplatePartFor(_controller.base.width)]);
     }
     _three.renderer?.shadowMap.autoUpdate = false;
     applyQuality();
@@ -143,12 +144,21 @@ final class BrickScene implements ScenePicker {
   /// en una textura: ahorra decenas de miles de triangulos.
   bool get _flatBaseplate => governor.lightGeometry;
 
+  /// La placa con studs en relieve solo existe cuadrada de 32 o 48; el resto
+  /// de las medidas usa el plano con studs pintados.
+  bool get _realBaseplate {
+    final base = _controller.base;
+    return !_flatBaseplate &&
+        base.width == base.depth &&
+        (base.width == 32 || base.width == 48);
+  }
+
   three.Material? _flatGround;
 
   /// Material del suelo: verde liso, o con studs pintados en la version plana.
   three.Material _groundMaterial() {
-    if (!_flatBaseplate) {
-      return _materials.of(BrickPalette.green.rgb, BrickLook.normal);
+    if (_realBaseplate) {
+      return _materials.of(_controller.base.color.rgb, BrickLook.normal);
     }
     return _flatGround ??= _buildFlatGround();
   }
@@ -156,7 +166,7 @@ final class BrickScene implements ScenePicker {
   three.Material _buildFlatGround() {
     const stud = 16, cells = 8, side = stud * cells;
     final data = Uint8List(side * side * 4);
-    const base = BrickPalette.green;
+    final base = _controller.base.color;
     final r = (base.rgb >> 16) & 0xFF, g = (base.rgb >> 8) & 0xFF, b = base.rgb & 0xFF;
     for (var y = 0; y < side; y++) {
       for (var x = 0; x < side; x++) {
@@ -175,7 +185,8 @@ final class BrickScene implements ScenePicker {
         three.UnsignedByteType, null, three.RepeatWrapping, three.RepeatWrapping,
         three.LinearFilter, three.LinearMipmapLinearFilter, null, three.SRGBColorSpace);
     texture.generateMipmaps = true;
-    texture.repeat.setValues(_controller.baseSize / cells, _controller.baseSize / cells);
+    texture.repeat.setValues(
+        _controller.base.width / cells, _controller.base.depth / cells);
     texture.needsUpdate = true;
     final material = _materials.simple
         ? three.MeshLambertMaterial.fromMap({'map': texture})
@@ -202,10 +213,10 @@ final class BrickScene implements ScenePicker {
 
   /// Refleja el estado del controlador: crea, quita y reubica mallas.
   void sync() {
-    if (_builtBaseSize != _controller.baseSize) {
+    if (_builtBase != _controller.base) {
       governor.markScene();
-      final part = _baseplatePartFor(_controller.baseSize);
-      if (_flatBaseplate || _parts.has(part)) {
+      final part = _baseplatePartFor(_controller.base.width);
+      if (!_realBaseplate || _parts.has(part)) {
         _buildBaseplate();
       } else {
         _parts.load([part]).then((_) => sync(), onError: (_) {});
@@ -577,22 +588,23 @@ final class BrickScene implements ScenePicker {
       plate.removeFromParent();
     }
     _baseplate.clear();
+    final spec = _controller.base;
     final size = _controller.baseSize;
-    if (_flatBaseplate) {
+    if (!_realBaseplate) {
       _flatGround = null;
       final plate = three.Mesh(
-          three.BoxGeometry(size.toDouble(), 0.2, size.toDouble()),
+          three.BoxGeometry(spec.width.toDouble(), 0.2, spec.depth.toDouble()),
           _groundMaterial());
       plate.position.setValues(0, -0.1, 0);
       plate.receiveShadow = true;
       plate.visible = !_belowFloor;
       _baseplate.add(plate);
       _scene.add(plate);
-      _builtBaseSize = size;
+      _builtBase = spec;
       _fitShadowCamera(size);
       return;
     }
-    final material = _materials.of(BrickPalette.green.rgb, BrickLook.normal);
+    final material = _materials.of(spec.color.rgb, BrickLook.normal);
     final centers = size == 32 ? [0.0] : [-16.0, 0.0, 16.0];
     for (final cx in centers) {
       for (final cz in centers) {
@@ -608,7 +620,7 @@ final class BrickScene implements ScenePicker {
         _scene.add(plate);
       }
     }
-    _builtBaseSize = size;
+    _builtBase = spec;
     _fitShadowCamera(size);
   }
 

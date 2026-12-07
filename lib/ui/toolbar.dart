@@ -4,6 +4,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../application/assembly_controller.dart';
 import '../application/example_models.dart';
 import '../application/app_settings.dart';
+import 'base_menu.dart';
 import 'file_menus.dart';
 import 'panel.dart';
 import 'settings_menu.dart';
@@ -19,16 +20,18 @@ final class Toolbar extends StatelessWidget {
     required this.onClaim,
     required this.onDone,
     required this.onNew,
-    required this.onImport,
-    required this.onExport,
+    required this.onOpen,
+    required this.onDownload,
     required this.onExample,
-    this.onImportLdraw,
     this.onAddBuild,
-    this.onBaseSize,
     required this.erasing,
     required this.onToggleErase,
     this.settings,
+    this.onBaseChanged,
   });
+
+  /// Despues de cambiar la base: reencuadra la camara.
+  final VoidCallback? onBaseChanged;
 
   /// Calidad y tamano de la interfaz: menu de ajustes.
   final AppSettings? settings;
@@ -47,12 +50,10 @@ final class Toolbar extends StatelessWidget {
   final VoidCallback onDone;
 
   final VoidCallback onNew;
-  final VoidCallback onImport;
-  final VoidCallback onExport;
+  final VoidCallback onOpen;
+  final VoidCallback onDownload;
   final ValueChanged<ExampleModel> onExample;
-  final VoidCallback? onImportLdraw;
   final VoidCallback? onAddBuild;
-  final ValueChanged<int>? onBaseSize;
 
   @override
   Widget build(BuildContext context) => FloatingPanel(
@@ -65,12 +66,10 @@ final class Toolbar extends StatelessWidget {
               FileMenus(
                 controller: controller,
                 onNew: onNew,
-                onImport: onImport,
-                onExport: onExport,
+                onOpen: onOpen,
+                onDownload: onDownload,
                 onExample: onExample,
-                onImportLdraw: onImportLdraw,
                 onAddBuild: onAddBuild,
-                onBaseSize: onBaseSize,
                 onDone: onDone,
               ),
               _action(LucideIcons.undo2, 'Deshacer  Ctrl+Z',
@@ -85,6 +84,7 @@ final class Toolbar extends StatelessWidget {
                   () => soundEnabled.value = !soundEnabled.value),
               _action(LucideIcons.circleHelp, 'Controles', onToggleHelp,
                   active: helpVisible),
+              _BaseButton(controller: controller, onChanged: onBaseChanged),
               if (settings != null) _SettingsButton(settings: settings!),
             ]);
           },
@@ -152,6 +152,53 @@ final class _SettingsButtonState extends State<_SettingsButton> {
               height: 32,
               iconSize: 16,
               icon: const Icon(LucideIcons.settings),
+              onPressed: _menu.toggle,
+            ),
+          ),
+        ),
+      );
+}
+
+/// Boton Base del escritorio: ancho, fondo y color de la placa.
+final class _BaseButton extends StatefulWidget {
+  const _BaseButton({required this.controller, this.onChanged});
+
+  final AssemblyController controller;
+  final VoidCallback? onChanged;
+
+  @override
+  State<_BaseButton> createState() => _BaseButtonState();
+}
+
+final class _BaseButtonState extends State<_BaseButton> {
+  final ShadPopoverController _menu = ShadPopoverController();
+
+  @override
+  void dispose() {
+    _menu.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(left: 2),
+        child: ShadPopover(
+          controller: _menu,
+          popover: (context) => SizedBox(
+            width: 240,
+            child: BaseMenu(
+              controller: widget.controller,
+              touch: false,
+              onChanged: widget.onChanged,
+            ),
+          ),
+          child: ShadTooltip(
+            builder: (_) => const Text('Base'),
+            child: ShadIconButton.ghost(
+              width: 32,
+              height: 32,
+              iconSize: 16,
+              icon: const Icon(LucideIcons.grid3x3),
               onPressed: _menu.toggle,
             ),
           ),

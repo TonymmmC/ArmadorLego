@@ -98,7 +98,7 @@ void main() {
 
   test('una construccion grande entra si la base es mayor', () {
     final big = File('assets/models/ciudad.json').readAsStringSync();
-    final c = AssemblyController()..setBaseSize(48);
+    final c = AssemblyController()..setBaseWidth(48)..setBaseDepth(48);
     final result = c.beginAddBuild(big);
     expect(result.status, AddBuildStatus.ready);
     expect(result.bricks, greaterThan(400));
@@ -107,7 +107,7 @@ void main() {
   test('un archivo vacio o invalido no cambia la escena', () {
     final c = AssemblyController();
     final empty = c.beginAddBuild(
-        BuildCodec.encode(const [], baseSize: 32));
+        BuildCodec.encode(const []));
     expect(empty.status, AddBuildStatus.empty);
     expect(() => c.beginAddBuild('no es json'), throwsA(anything));
     expect(c.drag, isNull);

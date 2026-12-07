@@ -83,7 +83,7 @@ final class Scene {
     return out;
   }
 
-  String json() => BuildCodec.encode(bricks(), baseSize: baseSize);
+  String json() => BuildCodec.encode(bricks(), base: BaseSpec(baseSize, baseSize, BrickPalette.green));
 }
 
 const _brickByLength = {

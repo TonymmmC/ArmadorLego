@@ -1,4 +1,6 @@
-﻿import 'package:flutter/foundation.dart';
+﻿import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 
 import '../domain/assembly.dart';
 import '../domain/brick_catalog.dart';
@@ -67,10 +69,28 @@ final class AssemblyController extends ChangeNotifier {
   /// Placa base 32x32, como la pieza 3811. En medios studs.
   static const baseplateBox = GridBox(GridPos(-32, 0, -32), GridPos(32, 0, 32));
 
-  int _baseSize = BasePlates.defaultSize;
+  BaseSpec _base = BaseSpec.standard;
 
-  /// Lado de la placa base en studs.
-  int get baseSize => _baseSize;
+  /// Ancho, fondo y color de la placa base.
+  BaseSpec get base => _base;
+
+  /// Lado mayor de la placa base en studs: sirve para encuadrar la camara.
+  int get baseSize => math.max(_base.width, _base.depth);
+
+  /// Menor ancho al que se puede achicar la base sin dejar piezas fuera.
+  int get minBaseWidth => _minSide((b) => math.max(b.min.x.abs(), b.max.x.abs()));
+
+  /// Menor fondo al que se puede achicar la base sin dejar piezas fuera.
+  int get minBaseDepth => _minSide((b) => math.max(b.min.z.abs(), b.max.z.abs()));
+
+  int _minSide(int Function(GridBox box) reach) {
+    var half = 0;
+    for (final brick in assembly.bricks) {
+      half = math.max(half, reach(brick.bounds));
+    }
+    final studs = ((half + BasePlates.step - 1) ~/ BasePlates.step) * BasePlates.step;
+    return math.max(BasePlates.minSide, studs);
+  }
 
   final Assembly assembly;
   final EditHistory _history;
@@ -171,8 +191,8 @@ final class AssemblyController extends ChangeNotifier {
     final List<PlacedBrick> loaded;
     final int skipped;
     if (source.trimLeft().startsWith('{')) {
-      final size = BuildCodec.readBaseSize(source);
-      loaded = BuildCodec.decode(source, baseplate: BasePlates.box(size));
+      final spec = BuildCodec.readBase(source);
+      loaded = BuildCodec.decode(source, baseplate: spec.box);
       skipped = BuildCodec.readFixed(source).length;
     } else {
       final result = LdrawImporter.import(source);
@@ -193,7 +213,7 @@ final class AssemblyController extends ChangeNotifier {
     }
     final width = ((maxX - minX) / 2).ceil();
     final depth = ((maxZ - minZ) / 2).ceil();
-    if (width > _baseSize || depth > _baseSize) {
+    if (width > _base.width || depth > _base.depth) {
       return AddBuildResult(AddBuildStatus.tooBig,
           bricks: loaded.length,
           skipped: skipped,
@@ -318,29 +338,40 @@ final class AssemblyController extends ChangeNotifier {
 
   /// Serializa la construccion actual en el formato versionado.
   String exportJson() => BuildCodec.encode(assembly.bricks,
-      baseSize: _baseSize, fixed: assembly.fixed);
+      base: _base, fixed: assembly.fixed);
 
-  /// Cambia el tamano de la placa base. Al achicar, quita las piezas que
-  /// quedan fuera con lo que tienen encima. El historial se descarta: sus
-  /// ediciones ya no corresponden a la placa.
-  void setBaseSize(int studs) {
-    if (studs == _baseSize || !BasePlates.sizes.contains(studs)) return;
+  /// Cambia el ancho de la placa base (8 a 96, de a 8). Al achicar no borra
+  /// nada: si hay piezas fuera del nuevo borde, no cambia y devuelve false.
+  bool setBaseWidth(int studs) => _setBase(studs, _base.depth, _base.color);
+
+  /// Cambia el fondo de la placa base. Mismas reglas que [setBaseWidth].
+  bool setBaseDepth(int studs) => _setBase(_base.width, studs, _base.color);
+
+  /// Cambia el color de la placa base.
+  void setBaseColor(BrickColor color) {
+    _setBase(_base.width, _base.depth, color);
+  }
+
+  bool _setBase(int width, int depth, BrickColor color) {
+    if (!BasePlates.validSide(width) || !BasePlates.validSide(depth)) {
+      return false;
+    }
+    final next = BaseSpec(width, depth, color);
+    if (next == _base) return true;
+    if (width < minBaseWidth || depth < minBaseDepth) return false;
     _drag = null;
     _hovered = null;
-    assembly.baseplate = BasePlates.box(studs);
-    _baseSize = studs;
-    final outside = <BrickId>{};
-    for (final brick in assembly.bricks.toList()) {
-      if (!assembly.fitsBaseplate(brick)) {
-        outside.addAll(assembly.stackFrom(brick.id));
-      }
-    }
-    assembly.apply(BuildEdit(
-        removed: [for (final id in outside) assembly.brickById(id)!]));
+    _applyBase(next);
+    // Las ediciones anteriores se hicieron sobre otra placa.
     _history.clear();
     _revision++;
-    _emit(AssemblyEvent.removed);
     notifyListeners();
+    return true;
+  }
+
+  void _applyBase(BaseSpec spec) {
+    _base = spec;
+    assembly.baseplate = spec.box;
   }
 
   /// Reemplaza la construccion por la del texto. Si el texto no es valido
@@ -348,9 +379,9 @@ final class AssemblyController extends ChangeNotifier {
   /// `undoable` el reemplazo es una sola edicion que se puede deshacer;
   /// sin el, es el estado inicial (restaurar al abrir).
   void loadJson(String source, {bool undoable = true}) {
-    final size = BuildCodec.readBaseSize(source);
-    final loaded = BuildCodec.decode(source, baseplate: BasePlates.box(size));
-    _replaceAll(size, loaded, BuildCodec.readFixed(source), undoable: undoable);
+    final spec = BuildCodec.readBase(source);
+    final loaded = BuildCodec.decode(source, baseplate: spec.box);
+    _replaceAll(spec, loaded, BuildCodec.readFixed(source), undoable: undoable);
   }
 
   /// Reemplaza la construccion por un modelo LDraw (`.ldr` o `.mpd`).
@@ -358,11 +389,11 @@ final class AssemblyController extends ChangeNotifier {
   /// queda como pieza fija. Lanza [LdrawFormatException] si no se puede leer.
   LdrawImport importLdraw(String source) {
     final result = LdrawImporter.import(source);
-    _replaceAll(result.baseSize, result.bricks, result.fixed, undoable: true);
+    _replaceAll(BaseSpec(result.baseSize, result.baseSize, BrickPalette.green), result.bricks, result.fixed, undoable: true);
     return result;
   }
 
-  void _replaceAll(int size, List<PlacedBrick> loaded, List<FixedPiece> fixed,
+  void _replaceAll(BaseSpec spec, List<PlacedBrick> loaded, List<FixedPiece> fixed,
       {required bool undoable}) {
     final fresh = [
       for (final brick in loaded)
@@ -382,10 +413,9 @@ final class AssemblyController extends ChangeNotifier {
       removedFixed: assembly.fixed,
       addedFixed: fixed,
     );
-    if (size != _baseSize) {
+    if (spec != _base) {
       // Otra placa: el historial anterior ya no vale.
-      assembly.baseplate = BasePlates.box(size);
-      _baseSize = size;
+      _applyBase(spec);
       _history.clear();
       assembly.apply(edit);
       _revision++;

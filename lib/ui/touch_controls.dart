@@ -5,6 +5,7 @@ import '../application/app_settings.dart';
 import '../application/assembly_controller.dart';
 import '../application/example_models.dart';
 import '../interaction/viewport_input.dart';
+import 'base_menu.dart';
 import 'file_menus.dart';
 import 'panel.dart';
 import 'settings_menu.dart';
@@ -359,14 +360,16 @@ final class CompactBar extends StatefulWidget {
     required this.onToggleHelp,
     required this.onToggleParts,
     required this.onNew,
-    required this.onImport,
-    required this.onExport,
+    required this.onOpen,
+    required this.onDownload,
     required this.onExample,
-    this.onImportLdraw,
     this.onAddBuild,
-    this.onBaseSize,
     this.settings,
+    this.onBaseChanged,
   });
+
+  /// Despues de cambiar la base: reencuadra la camara.
+  final VoidCallback? onBaseChanged;
 
   /// Calidad y tamano de la interfaz: se eligen en el menu de ajustes.
   final AppSettings? settings;
@@ -378,12 +381,10 @@ final class CompactBar extends StatefulWidget {
   final VoidCallback onToggleHelp;
   final VoidCallback onToggleParts;
   final VoidCallback onNew;
-  final VoidCallback onImport;
-  final VoidCallback onExport;
+  final VoidCallback onOpen;
+  final VoidCallback onDownload;
   final ValueChanged<ExampleModel> onExample;
-  final VoidCallback? onImportLdraw;
   final VoidCallback? onAddBuild;
-  final ValueChanged<int>? onBaseSize;
 
   @override
   State<CompactBar> createState() => _CompactBarState();
@@ -410,12 +411,10 @@ final class _CompactBarState extends State<CompactBar> {
           FileMenus(
             controller: widget.controller,
             onNew: widget.onNew,
-            onImport: widget.onImport,
-            onExport: widget.onExport,
+            onOpen: widget.onOpen,
+            onDownload: widget.onDownload,
             onExample: widget.onExample,
-            onImportLdraw: widget.onImportLdraw,
             onAddBuild: widget.onAddBuild,
-            onBaseSize: widget.onBaseSize,
             onDone: () {},
             size: UiScale.target(context, 48),
           ),
@@ -437,8 +436,12 @@ final class _CompactBarState extends State<CompactBar> {
           ShadPopover(
             controller: _menu,
             popover: (context) => SizedBox(
-              width: 200,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+              width: 240,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.78),
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
                 _item(
                   widget.soundEnabled.value
                       ? LucideIcons.volumeX
@@ -447,14 +450,24 @@ final class _CompactBarState extends State<CompactBar> {
                   () => widget.soundEnabled.value = !widget.soundEnabled.value,
                 ),
                 _item(LucideIcons.circleHelp, 'Controles', widget.onToggleHelp),
+                const ShadSeparator.horizontal(
+                    margin: EdgeInsets.symmetric(vertical: 4)),
+                const _MenuHeading('Base'),
+                BaseMenu(
+                  controller: widget.controller,
+                  touch: true,
+                  onChanged: widget.onBaseChanged,
+                ),
                 if (widget.settings != null) ...[
                   const ShadSeparator.horizontal(
                       margin: EdgeInsets.symmetric(vertical: 4)),
                   SettingsMenu(
                       settings: widget.settings!, onPicked: _menu.hide),
                 ],
-              ]),
+                ]),
+              ),
             ),
+          ),
             child: ShadIconButton.ghost(
               width: UiScale.target(context, 48),
               height: UiScale.target(context, 48),
@@ -531,4 +544,31 @@ final class ModeChip extends StatelessWidget {
           },
         ),
       );
+}
+
+/// Titulo de seccion del menu de la barra compacta.
+final class _MenuHeading extends StatelessWidget {
+  const _MenuHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: Text(
+          text.toUpperCase(),
+          style: theme.textTheme.small.copyWith(
+            color: theme.colorScheme.mutedForeground,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.6,
+          ),
+        ),
+      ),
+    );
+  }
 }

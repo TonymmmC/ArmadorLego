@@ -3,7 +3,6 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../application/assembly_controller.dart';
 import '../application/example_models.dart';
-import '../domain/assembly.dart';
 
 /// Menus Archivo y Ejemplos, comunes a la barra de escritorio y a la compacta.
 final class FileMenus extends StatelessWidget {
@@ -11,26 +10,22 @@ final class FileMenus extends StatelessWidget {
     super.key,
     required this.controller,
     required this.onNew,
-    required this.onImport,
-    required this.onExport,
+    required this.onOpen,
+    required this.onDownload,
     required this.onExample,
     required this.onDone,
-    this.onImportLdraw,
     this.onAddBuild,
-    this.onBaseSize,
     this.size = 32,
   });
 
   final AssemblyController controller;
   final VoidCallback onNew;
-  final VoidCallback onImport;
-  final VoidCallback onExport;
+  final VoidCallback onOpen;
+  final VoidCallback onDownload;
   final ValueChanged<ExampleModel> onExample;
 
   /// Opcionales: sin ellos el menu no muestra la entrada.
-  final VoidCallback? onImportLdraw;
   final VoidCallback? onAddBuild;
-  final ValueChanged<int>? onBaseSize;
 
   /// Tras cada accion: devuelve el foco a la escena para el teclado.
   final VoidCallback onDone;
@@ -46,17 +41,21 @@ final class FileMenus extends StatelessWidget {
               controller.assembly.fixed.isNotEmpty;
           final itemHeight = size > 32 ? 44.0 : null;
           Widget item(IconData icon, String label, VoidCallback onPressed,
-                  {bool enabled = true, bool checked = false}) =>
+                  {bool enabled = true, String? hint}) =>
               ShadContextMenuItem(
                 enabled: enabled,
                 height: itemHeight,
                 leading: Icon(icon, size: 16),
-                trailing: checked ? const Icon(LucideIcons.check, size: 14) : null,
                 onPressed: () {
                   onPressed();
                   onDone();
                 },
-                child: Text(label),
+                child: hint == null
+                    ? Text(label)
+                    : ShadTooltip(
+                        builder: (_) => Text(hint),
+                        child: Text(label),
+                      ),
               );
           return Row(mainAxisSize: MainAxisSize.min, children: [
             MenuButton(
@@ -64,19 +63,15 @@ final class FileMenus extends StatelessWidget {
               tip: 'Archivo',
               size: size,
               items: [
-                item(LucideIcons.filePlus, 'Nueva', onNew, enabled: hasBricks),
-                item(LucideIcons.upload, 'Importar', onImport),
+                item(LucideIcons.filePlus, 'Nueva', onNew,
+                    enabled: hasBricks, hint: 'Vacía la escena'),
+                item(LucideIcons.folderOpen, 'Abrir…', onOpen,
+                    hint: 'Reemplaza la escena'),
                 if (onAddBuild != null)
-                  item(LucideIcons.copyPlus, 'Agregar construcción', onAddBuild!),
-                item(LucideIcons.download, 'Exportar', onExport,
-                    enabled: hasBricks),
-                if (onImportLdraw != null)
-                  item(LucideIcons.fileInput, 'Importar LDraw', onImportLdraw!),
-                if (onBaseSize != null)
-                  for (final studs in BasePlates.sizes)
-                    item(LucideIcons.grid3x3, 'Base $studs×$studs',
-                        () => onBaseSize!(studs),
-                        checked: controller.baseSize == studs),
+                  item(LucideIcons.copyPlus, 'Agregar construcción', onAddBuild!,
+                      hint: 'Suma a la escena'),
+                item(LucideIcons.download, 'Descargar', onDownload,
+                    enabled: hasBricks, hint: 'Guarda un .json'),
               ],
             ),
             MenuButton(

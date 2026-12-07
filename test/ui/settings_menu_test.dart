@@ -50,13 +50,13 @@ void main() {
     expect(AppSettings(store, touchFirst: true).quality, QualityChoice.low);
   });
 
-  testWidgets('lista Pequeño, Mediano y Grande y guarda el tamaño',
+  testWidgets('lista Pequeña, Mediano y Grande y guarda el tamaño',
       (tester) async {
     await pump(tester);
-    for (final label in ['Pequeño', 'Mediano', 'Grande']) {
+    for (final label in ['Pequeña', 'Mediana', 'Grande']) {
       expect(find.text(label), findsOneWidget);
     }
-    await tester.tap(find.text('Pequeño'));
+    await tester.tap(find.text('Pequeña'));
     await tester.pumpAndSettle();
     expect(settings.uiSize, UiSize.small);
     expect(AppSettings(store, touchFirst: true).uiSize, UiSize.small);

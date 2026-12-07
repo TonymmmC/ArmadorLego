@@ -2,7 +2,7 @@ import 'package:brick_assembler/application/app_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('por defecto: Auto y Mediano en celular', () {
+  test('por defecto: Auto y Mediana en celular', () {
     final s = AppSettings(MemorySettingsStore(), touchFirst: true);
     expect(s.quality, QualityChoice.auto);
     expect(s.uiSize, UiSize.medium);
@@ -56,6 +56,6 @@ void main() {
     expect([for (final q in QualityChoice.values) q.label],
         ['Auto', 'Alta', 'Media', 'Baja']);
     expect([for (final u in UiSize.values) u.label],
-        ['Pequeño', 'Mediano', 'Grande']);
+        ['Pequeña', 'Mediana', 'Grande']);
   });
 }

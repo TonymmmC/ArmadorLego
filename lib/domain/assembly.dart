@@ -1,3 +1,4 @@
+import 'brick_catalog.dart' show BrickColor, BrickPalette;
 import 'fixed_piece.dart';
 import 'grid.dart';
 import 'placed_brick.dart';
@@ -31,14 +32,47 @@ final class BuildEdit {
       addedFixed.isEmpty;
 }
 
-/// Tamanos de placa base. El lado se cuenta en studs.
+/// Medidas de la placa base. Ancho (x) y fondo (z) se cuentan en studs.
 abstract final class BasePlates {
   static const int defaultSize = 32;
-  static const List<int> sizes = [32, 48];
+  static const int minSide = 8;
+  static const int maxSide = 96;
+  static const int step = 8;
 
-  /// Huella centrada en el origen, en medios studs.
-  static GridBox box(int studs) =>
-      GridBox(GridPos(-studs, 0, -studs), GridPos(studs, 0, studs));
+  /// Lado valido: de 8 a 96 en pasos de 8.
+  static bool validSide(int studs) =>
+      studs >= minSide && studs <= maxSide && studs % step == 0;
+
+  /// Huella centrada en el origen, en medios studs. Sin fondo es cuadrada.
+  static GridBox box(int width, [int? depth]) {
+    final d = depth ?? width;
+    return GridBox(GridPos(-width, 0, -d), GridPos(width, 0, d));
+  }
+}
+
+/// Ancho, fondo y color de la placa base.
+final class BaseSpec {
+  const BaseSpec(this.width, this.depth, this.color);
+
+  /// Placa verde de 32 por 32: la de siempre.
+  static const BaseSpec standard = BaseSpec(
+      BasePlates.defaultSize, BasePlates.defaultSize, BrickPalette.green);
+
+  final int width;
+  final int depth;
+  final BrickColor color;
+
+  GridBox get box => BasePlates.box(width, depth);
+
+  @override
+  bool operator ==(Object other) =>
+      other is BaseSpec &&
+      other.width == width &&
+      other.depth == depth &&
+      other.color.ldrawCode == color.ldrawCode;
+
+  @override
+  int get hashCode => Object.hash(width, depth, color.ldrawCode);
 }
 
 /// Construccion sobre una placa base. Conoce colisiones y conexiones.

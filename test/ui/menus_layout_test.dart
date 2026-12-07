@@ -58,8 +58,8 @@ void main() {
                 newCalls++;
                 controller.clearAll();
               },
-              onImport: () => imports++,
-              onExport: () => exports++,
+              onOpen: () => imports++,
+              onDownload: () => exports++,
               onAddBuild: () => adds++,
               onExample: (model) => example = model,
             ),
@@ -90,22 +90,22 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('Archivo ofrece Nueva, Importar y Exportar', (tester) async {
+      testWidgets('Archivo ofrece Nueva, Abrir… y Descargar', (tester) async {
         place();
         await pumpCompact(tester, size);
         await tester.tap(find.byIcon(LucideIcons.folderOpen));
         await tester.pumpAndSettle();
         expect(find.text('Nueva'), findsOneWidget);
-        expect(find.text('Importar'), findsOneWidget);
-        expect(find.text('Exportar'), findsOneWidget);
-        for (final label in ['Nueva', 'Importar', 'Exportar']) {
+        expect(find.text('Abrir…'), findsOneWidget);
+        expect(find.text('Descargar'), findsOneWidget);
+        for (final label in ['Nueva', 'Abrir…', 'Descargar']) {
           final rect = tester.getRect(find.text(label));
           expect(rect.left, greaterThanOrEqualTo(0));
           expect(rect.right, lessThanOrEqualTo(size.width));
           expect(rect.top, greaterThanOrEqualTo(0));
           expect(rect.bottom, lessThanOrEqualTo(size.height));
         }
-        await tester.tap(find.text('Exportar'));
+        await tester.tap(find.text('Descargar'));
         await tester.pumpAndSettle();
         expect(exports, 1);
         expect(tester.takeException(), isNull);
@@ -190,8 +190,8 @@ void main() {
           onClaim: () {},
           onDone: () {},
           onNew: () {},
-          onImport: () {},
-          onExport: () {},
+          onOpen: () {},
+          onDownload: () {},
           onExample: (_) {},
           erasing: ValueNotifier(false),
           onToggleErase: () {},

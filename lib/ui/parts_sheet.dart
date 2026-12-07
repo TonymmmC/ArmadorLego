@@ -413,7 +413,7 @@ final class _TrashStrip extends StatelessWidget {
                           color: scheme.foreground,
                           fontSize: 14,
                           fontWeight: FontWeight.w600),
-                      child: const Text('Soltar para quitar'),
+                      child: const Text('Quitar'),
                     ),
                   ]),
                 ),

@@ -39,7 +39,7 @@ abstract final class BuildCodec {
 
   /// Una pieza por linea: legible y con diffs utiles en el repositorio.
   static String encode(Iterable<PlacedBrick> bricks,
-      {int baseSize = BasePlates.defaultSize,
+      {BaseSpec base = BaseSpec.standard,
       Iterable<FixedPiece> fixed = const []}) {
     final sorted = bricks.toList()
       ..sort((a, b) {
@@ -61,12 +61,21 @@ abstract final class BuildCodec {
           'turns': brick.quarterTurns,
         }),
     ];
-    final base = baseSize == BasePlates.defaultSize ? '' : '"base":$baseSize,';
+    // Un archivo con base cuadrada y verde se escribe como siempre.
+    final baseParts = <String>[
+      if (base.width == base.depth && base.width != BasePlates.defaultSize)
+        '"base":${base.width}'
+      else if (base.width != base.depth)
+        '"baseW":${base.width},"baseD":${base.depth}',
+      if (base.color.ldrawCode != BrickPalette.green.ldrawCode)
+        '"baseColor":${base.color.ldrawCode}',
+    ];
+    final baseJson = baseParts.isEmpty ? '' : '${baseParts.join(',')},';
     final fixedLines = [for (final piece in fixed) jsonEncode(_fixedToJson(piece))];
     final tail = fixedLines.isEmpty
         ? ''
         : ',"fixed":[\n${fixedLines.join(',\n')}\n]';
-    return '{"version":$version,$base"bricks":[\n${lines.join(',\n')}\n]$tail}';
+    return '{"version":$version,$baseJson"bricks":[\n${lines.join(',\n')}\n]$tail}';
   }
 
   static Map<String, Object> _fixedToJson(FixedPiece piece) {
@@ -138,7 +147,7 @@ abstract final class BuildCodec {
   /// Lado de la placa base declarado en el texto, sin validar las piezas.
   /// 32 si no lo declara. Lanza [BuildFormatException] si no es un tamano
   /// conocido.
-  static int readBaseSize(String source) {
+  static BaseSpec readBase(String source) {
     final Object? root;
     try {
       root = jsonDecode(source);
@@ -148,11 +157,28 @@ abstract final class BuildCodec {
     if (root is! Map<String, dynamic>) {
       throw const BuildFormatException('Archivo no válido');
     }
-    final base = root['base'] ?? BasePlates.defaultSize;
-    if (base is! int || !BasePlates.sizes.contains(base)) {
-      throw const BuildFormatException('Tamaño de base no válido');
+    final map = root;
+    int side(String key, int fallback) {
+      final value = map[key] ?? fallback;
+      if (value is! int || !BasePlates.validSide(value)) {
+        throw const BuildFormatException('Tamaño de base no válido');
+      }
+      return value;
     }
-    return base;
+
+    final square = side('base', BasePlates.defaultSize);
+    final width = side('baseW', square);
+    final depth = side('baseD', square);
+    final colorCode = map['baseColor'];
+    var color = BrickPalette.green;
+    if (colorCode != null) {
+      if (colorCode is! int ||
+          !BrickPalette.all.any((c) => c.ldrawCode == colorCode)) {
+        throw const BuildFormatException('Color de base no válido');
+      }
+      color = BrickPalette.byCode(colorCode);
+    }
+    return BaseSpec(width, depth, color);
   }
 
   /// Lee y valida. Devuelve piezas con ids provisorios 1..n; quien las

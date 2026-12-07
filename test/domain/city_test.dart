@@ -135,29 +135,29 @@ void main() {
     test('48 guarda y lee el tamano en el JSON', () {
       final json = BuildCodec.encode(
           [_brick(1, '3003', const GridPos(40, 0, 40))],
-          baseSize: 48);
+          base: const BaseSpec(48, 48, BrickPalette.green));
       expect(json, contains('"base":48'));
-      expect(BuildCodec.readBaseSize(json), 48);
+      expect(BuildCodec.readBase(json).width, 48);
       expect(
           BuildCodec.decode(json, baseplate: BasePlates.box(48)).single.origin,
           const GridPos(40, 0, 40));
     });
 
     test('sin campo base el tamano es 32', () {
-      expect(BuildCodec.readBaseSize('{"version":1,"bricks":[]}'), 32);
+      expect(BuildCodec.readBase('{"version":1,"bricks":[]}'), BaseSpec.standard);
       expect(BuildCodec.encode(const []), isNot(contains('base')));
     });
 
     test('un tamano desconocido se rechaza', () {
       expect(
-          () => BuildCodec.readBaseSize('{"version":1,"base":50,"bricks":[]}'),
+          () => BuildCodec.readBase('{"version":1,"base":50,"bricks":[]}'),
           throwsA(isA<BuildFormatException>()));
     });
 
     test('una pieza en el borde de 48 no cabe en 32', () {
       final json = BuildCodec.encode(
           [_brick(1, '3003', const GridPos(40, 0, 40))],
-          baseSize: 48);
+          base: const BaseSpec(48, 48, BrickPalette.green));
       expect(() => BuildCodec.decode(json, baseplate: BasePlates.box(32)),
           throwsA(isA<BuildFormatException>()));
     });
@@ -166,35 +166,49 @@ void main() {
       final controller = AssemblyController();
       controller.loadJson(BuildCodec.encode(
           [_brick(1, '3003', const GridPos(40, 0, 40))],
-          baseSize: 48));
+          base: const BaseSpec(48, 48, BrickPalette.green)));
       expect(controller.baseSize, 48);
       expect(controller.assembly.baseplate.max, const GridPos(48, 0, 48));
       expect(controller.canUndo, isFalse);
       expect(controller.assembly.brickCount, 1);
     });
 
-    test('achicar la base quita lo que queda fuera con lo que tiene encima',
-        () {
+    test('achicar la base con piezas fuera no cambia nada y no borra', () {
       final controller = AssemblyController();
-      controller.setBaseSize(48);
+      controller.setBaseWidth(48);
+      controller.setBaseDepth(48);
       controller.loadJson(
         BuildCodec.encode([
           _brick(1, '3003', const GridPos(0, 0, 0)),
           _brick(2, '3003', const GridPos(40, 0, 40)),
-          _brick(3, '3003', const GridPos(40, 3, 40)),
-        ], baseSize: 48),
+        ], base: const BaseSpec(48, 48, BrickPalette.green)),
       );
-      controller.setBaseSize(32);
-      expect(controller.baseSize, 32);
+      expect(controller.setBaseWidth(32), isFalse);
+      expect(controller.setBaseDepth(32), isFalse);
+      expect(controller.base.width, 48);
+      expect(controller.assembly.brickCount, 2);
+      expect(controller.minBaseWidth, 48);
+    });
+
+    test('achicar hasta donde llegan las piezas si se puede', () {
+      final controller = AssemblyController();
+      controller.loadJson(BuildCodec.encode(
+          [_brick(1, '3003', const GridPos(0, 0, 0))]));
+      expect(controller.minBaseWidth, 8);
+      expect(controller.setBaseWidth(8), isTrue);
+      expect(controller.setBaseDepth(16), isTrue);
+      expect(controller.base.width, 8);
+      expect(controller.base.depth, 16);
+      expect(controller.assembly.baseplate.max, const GridPos(8, 0, 16));
       expect(controller.assembly.brickCount, 1);
-      expect(controller.canUndo, isFalse);
     });
 
     test('crecer la base conserva las piezas', () {
       final controller = AssemblyController();
       controller.loadJson(BuildCodec.encode(
           [_brick(1, '3003', const GridPos(0, 0, 0))]));
-      controller.setBaseSize(48);
+      controller.setBaseWidth(48);
+      controller.setBaseDepth(48);
       expect(controller.assembly.brickCount, 1);
     });
   });
