@@ -89,9 +89,20 @@ final class CameraRig {
   void focus(Vector3 point) => _goalTarget.setFrom(point);
 
   /// Encuadra una construccion: objetivo en `center` y distancia dentro de los limites.
-  void frame(Vector3 center, double distance) {
+  ///
+  /// `lift` sube la construccion en pantalla esa fraccion del alto de la
+  /// vista: deja el modelo centrado en la zona que no tapan los paneles. El
+  /// objetivo se acerca a la camara en horizontal, sin bajar de altura.
+  void frame(Vector3 center, double distance, {double lift = 0}) {
     _goalTarget.setFrom(center);
     _goalDistance = distance.clamp(minDistance, maxDistance);
+    if (lift != 0) {
+      final amount = lift * 0.83 * _goalDistance / math.sin(_goalPitch);
+      _goalTarget
+        ..x += math.sin(_goalYaw) * amount
+        ..z += math.cos(_goalYaw) * amount;
+      _clampTarget();
+    }
   }
 
   /// Avanza el suavizado. Devuelve true si la camara se movio.

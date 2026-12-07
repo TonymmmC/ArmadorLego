@@ -1,6 +1,5 @@
 import 'package:brick_assembler/application/assembly_controller.dart';
 import 'package:brick_assembler/ui/help_card.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';

@@ -96,7 +96,12 @@ final class _WorkspacePageState extends State<WorkspacePage> {
     _showHelp = false;
     _controller.addListener(() => _scene?.sync());
     _autosave = Autosave(_controller, LocalBuildStore());
-    if (_autosave.restore()) _frameBuild();
+    if (_autosave.restore()) {
+      // El encuadre necesita el tamano de la vista, que llega con el primer cuadro.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _frameBuild();
+      });
+    }
     _autosave.start();
     _three = three.ThreeJS(
       setup: _setupScene,
@@ -248,7 +253,23 @@ final class _WorkspacePageState extends State<WorkspacePage> {
           math.max(hi.z, box.max.z / 2));
     }
     final radius = (hi - lo).length / 2;
-    _rig.frame((lo + hi) * 0.5, radius * 2.6 + 6);
+    final (distance, lift) = _framing(radius);
+    _rig.frame((lo + hi) * 0.5, distance, lift: lift);
+  }
+
+  /// Distancia y subida que dejan la construccion entera dentro de la zona
+  /// libre. En pantalla chica la barra de arriba y el panel de abajo tapan
+  /// una parte y el alto de la vista es mayor que el ancho.
+  (double, double) _framing(double radius) {
+    final size = _input.viewport.isEmpty
+        ? MediaQuery.maybeSizeOf(context) ?? const Size(1280, 720)
+        : _input.viewport;
+    final compact = _compact || _touchFirst;
+    const top = 0.07, bottom = 0.31;
+    final free = compact ? 1 - top - bottom : 1.0;
+    final fit = math.min(size.width / size.height, free);
+    final distance = radius * 2 * (compact ? 1.2 : 1.0) / (0.768 * math.min(1.0, fit)) + 6;
+    return (distance, compact ? (bottom - top) / 2 : 0.0);
   }
 
   void _toast(String title, String detail) => ShadToaster.of(context).show(
