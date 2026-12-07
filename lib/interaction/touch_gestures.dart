@@ -13,6 +13,11 @@ abstract final class TouchGestures {
   /// un dedo de ancho, lo justo para que el dedo no tape el punto de encaje.
   static const double liftPixels = 48;
 
+  /// Con un dedo, una pieza con mas piezas encima que esto es una base (la
+  /// calle o el piso de una ciudad): no se toma ni se selecciona, el dedo
+  /// gira la camara como sobre el suelo.
+  static const int maxGrabStack = 60;
+
   /// Pendiente de `CameraRig.zoomAt`: factor = exp(delta * 0.0012).
   static const double _zoomSensitivity = 0.0012;
 

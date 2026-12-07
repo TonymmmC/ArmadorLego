@@ -260,5 +260,67 @@ void main() {
     expect(anchor.origin.z, isNot(snapped(600)));
     input.onPointerUp(_up(1, const Offset(200, 600)));
   });
+
+  void stackAtCenter(int n) {
+    final h = controller.selectedType.heightPlates;
+    for (var i = 0; i < n; i++) {
+      controller.beginSpawn(silent: true);
+      controller.dragTo([GridPos(-1, i * h, -1)]);
+      controller.endDrag();
+    }
+  }
+
+  group('que toma un dedo', () {
+    test('una pila chica se toma completa', () {
+      stackAtCenter(3);
+      input.onPointerDown(_down(1, const Offset(200, 400)));
+      input.onPointerMove(
+          _move(1, const Offset(200, 460), delta: const Offset(0, 60)));
+      expect(controller.drag, isNotNull);
+      expect(controller.draggedIds.length, 3);
+      input.onPointerUp(_up(1, const Offset(200, 460)));
+    });
+
+    test('una base de cientos de piezas no se toma: gira la camara', () {
+      stackAtCenter(TouchGestures.maxGrabStack + 2);
+      final before = rig.eye.clone();
+      input.onPointerDown(_down(1, const Offset(200, 400)));
+      input.onPointerMove(
+          _move(1, const Offset(260, 400), delta: const Offset(60, 0)));
+      expect(controller.drag, isNull);
+      rig.update(10);
+      expect((rig.eye - before).length, greaterThan(0.5));
+      input.onPointerUp(_up(1, const Offset(260, 400)));
+      expect(controller.assembly.brickCount, TouchGestures.maxGrabStack + 2);
+    });
+
+    test('tocar una base no la selecciona', () {
+      stackAtCenter(TouchGestures.maxGrabStack + 2);
+      input.onPointerDown(_down(1, const Offset(200, 400)));
+      input.onPointerUp(_up(1, const Offset(200, 400)));
+      expect(input.selection.value, isNull);
+      expect(controller.hovered, isNull);
+    });
+
+    test('con el mouse una pila grande se sigue tomando', () {
+      stackAtCenter(TouchGestures.maxGrabStack + 2);
+      input.onPointerDown(PointerDownEvent(
+          pointer: 9,
+          kind: PointerDeviceKind.mouse,
+          position: const Offset(200, 400),
+          buttons: kPrimaryButton));
+      input.onPointerMove(PointerMoveEvent(
+          pointer: 9,
+          kind: PointerDeviceKind.mouse,
+          position: const Offset(200, 440),
+          delta: const Offset(0, 40),
+          buttons: kPrimaryButton));
+      expect(controller.drag, isNotNull);
+      input.onPointerUp(PointerUpEvent(
+          pointer: 9,
+          kind: PointerDeviceKind.mouse,
+          position: const Offset(200, 440)));
+    });
+  });
 }
 

@@ -426,11 +426,20 @@ final class ViewportInput {
       _mode = _Mode.orbiting;
       return;
     }
+    // Con un dedo, una base de cientos de piezas no se toma: gira la camara.
+    if (_touch && _isBase(id)) {
+      _mode = _Mode.orbiting;
+      return;
+    }
     if (_isDoubleClick(id)) _focusOn(id);
     _pressedId = id;
     _grabDelta = _centerOf(_controller.assembly.brickById(id)!) - _xz(hit!.point);
     _mode = _Mode.pressingBrick;
   }
+
+  /// Pieza que sostiene una construccion entera: ver `maxGrabStack`.
+  bool _isBase(BrickId id) =>
+      _controller.assembly.stackFrom(id).length > TouchGestures.maxGrabStack;
 
   bool get _movedPastThreshold => _touch
       ? TouchGestures.exceedsSlop(_lastAt - _downAt)
