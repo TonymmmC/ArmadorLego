@@ -11,6 +11,11 @@ final class EditHistory {
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 
+  void clear() {
+    _undo.clear();
+    _redo.clear();
+  }
+
   void record(BuildEdit edit) {
     if (edit.isEmpty) return;
     _undo.add(edit);

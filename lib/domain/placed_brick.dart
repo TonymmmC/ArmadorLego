@@ -39,7 +39,14 @@ final class PlacedBrick {
   ///
   /// Un cuarto de vuelta lleva (p, q) de una base w x d a (2d - q, p) en la
   /// base d x w. Es el mismo giro de `DragGroup`.
-  Set<HalfStudPoint> get worldStudPoints {
+  Set<HalfStudPoint> get worldStudPoints =>
+      _studPointsCache[this] ??= _computeWorldStudPoints();
+
+  /// Las piezas son inmutables: el calculo se guarda por instancia. Las
+  /// calles tienen cientos de studs y el encaje los consulta en cada paso.
+  static final Expando<Set<HalfStudPoint>> _studPointsCache = Expando();
+
+  Set<HalfStudPoint> _computeWorldStudPoints() {
     var points = type.topStudPoints;
     var depth = type.depth;
     var width = type.width;
@@ -85,13 +92,19 @@ final class PlacedBrick {
   bool restsOnStudsOf(PlacedBrick lower) {
     if (plugsOnto(lower)) return true;
     if (origin.y != lower.top) return false;
+    if (rollsOn(lower)) return true;
     final grip = gripPoints;
     return grip.isNotEmpty && lower.worldStudPoints.any(grip.contains);
   }
 
+  /// True si es una pieza con ruedas apoyada sobre la cara plana de `lower`.
+  bool rollsOn(PlacedBrick lower) =>
+      type.rolls && origin.y == lower.top && bounds.overlapsXZ(lower.bounds);
+
   /// True si encaja en la placa base: un stud en su base, o cuatro studs
   /// alrededor de su anillo. Los studs de la placa caen en coordenadas impares.
   bool fitsBaseplateStuds() {
+    if (type.rolls) return true;
     final grip = gripPoints;
     if (grip.isNotEmpty && grip.every((p) => p.$1.isOdd && p.$2.isOdd)) {
       return true;

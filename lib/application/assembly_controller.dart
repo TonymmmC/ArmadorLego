@@ -40,6 +40,11 @@ final class AssemblyController extends ChangeNotifier {
   /// Placa base 32x32, como la pieza 3811. En medios studs.
   static const baseplateBox = GridBox(GridPos(-32, 0, -32), GridPos(32, 0, 32));
 
+  int _baseSize = BasePlates.defaultSize;
+
+  /// Lado de la placa base en studs.
+  int get baseSize => _baseSize;
+
   final Assembly assembly;
   final EditHistory _history;
   late final PlacementSolver _solver;
@@ -188,14 +193,38 @@ final class AssemblyController extends ChangeNotifier {
   }
 
   /// Serializa la construccion actual en el formato versionado.
-  String exportJson() => BuildCodec.encode(assembly.bricks);
+  String exportJson() => BuildCodec.encode(assembly.bricks, baseSize: _baseSize);
+
+  /// Cambia el tamano de la placa base. Al achicar, quita las piezas que
+  /// quedan fuera con lo que tienen encima. El historial se descarta: sus
+  /// ediciones ya no corresponden a la placa.
+  void setBaseSize(int studs) {
+    if (studs == _baseSize || !BasePlates.sizes.contains(studs)) return;
+    _drag = null;
+    _hovered = null;
+    assembly.baseplate = BasePlates.box(studs);
+    _baseSize = studs;
+    final outside = <BrickId>{};
+    for (final brick in assembly.bricks.toList()) {
+      if (!assembly.fitsBaseplate(brick)) {
+        outside.addAll(assembly.stackFrom(brick.id));
+      }
+    }
+    assembly.apply(BuildEdit(
+        removed: [for (final id in outside) assembly.brickById(id)!]));
+    _history.clear();
+    _revision++;
+    _emit(AssemblyEvent.removed);
+    notifyListeners();
+  }
 
   /// Reemplaza la construccion por la del texto. Si el texto no es valido
   /// lanza [BuildFormatException] y la escena queda intacta. Con
   /// `undoable` el reemplazo es una sola edicion que se puede deshacer;
   /// sin el, es el estado inicial (restaurar al abrir).
   void loadJson(String source, {bool undoable = true}) {
-    final loaded = BuildCodec.decode(source, baseplate: assembly.baseplate);
+    final size = BuildCodec.readBaseSize(source);
+    final loaded = BuildCodec.decode(source, baseplate: BasePlates.box(size));
     final fresh = [
       for (final brick in loaded)
         PlacedBrick(
@@ -209,7 +238,14 @@ final class AssemblyController extends ChangeNotifier {
     _drag = null;
     _hovered = null;
     final edit = BuildEdit(removed: assembly.bricks.toList(), added: fresh);
-    if (undoable) {
+    if (size != _baseSize) {
+      // Otra placa: el historial anterior ya no vale.
+      assembly.baseplate = BasePlates.box(size);
+      _baseSize = size;
+      _history.clear();
+      assembly.apply(edit);
+      _revision++;
+    } else if (undoable) {
       _commit(edit);
     } else {
       assembly.apply(edit);

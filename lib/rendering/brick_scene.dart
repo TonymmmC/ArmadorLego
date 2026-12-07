@@ -29,13 +29,18 @@ final class BrickScene {
   static const double _followSharpness = 22;
   static const String baseplatePart = '3811';
 
+  /// Placa de 16x16: nueve forman la base de 48x48 sin cargar un GLB de 8 MB.
+  static const String baseplateTilePart = '3867';
+
   final three.ThreeJS _three;
   final AssemblyController _controller;
   final PartLibrary _parts = PartLibrary();
   final PlasticMaterials _materials = PlasticMaterials();
   final Map<BrickId, _BrickVisual> _visuals = {};
   final three.Raycaster _raycaster = three.Raycaster();
-  three.Mesh? _baseplate;
+  final List<three.Mesh> _baseplate = [];
+  three.DirectionalLight? _sun;
+  int _builtBaseSize = 0;
 
   three.Scene get _scene => _three.scene;
   three.Camera get _camera => _three.camera;
@@ -46,18 +51,22 @@ final class BrickScene {
         42, _three.width / _three.height, 0.1, 400);
     _addLights();
     await _parts.load(
-      [for (final type in BrickCatalog.all) type.id, baseplatePart],
+      [
+        for (final type in BrickCatalog.all) type.id,
+        baseplatePart,
+        baseplateTilePart,
+      ],
       keepOrigin: {
         for (final type in BrickCatalog.all)
           if (type.meshAtOrigin) type.id,
       },
     );
-    _addBaseplate();
     sync();
   }
 
   /// Refleja el estado del controlador: crea, quita y reubica mallas.
   void sync() {
+    if (_builtBaseSize != _controller.baseSize) _buildBaseplate();
     final alive = <BrickId>{};
     final highlighted = _highlightedIds();
     for (final brick in _controller.sceneBricks) {
@@ -84,7 +93,9 @@ final class BrickScene {
     _camera.lookAt(three.Vector3(target.x, target.y, target.z));
     _camera.updateMatrixWorld(true);
     // Desde abajo la placa taparia las piezas: solo se dibuja desde arriba.
-    _baseplate?.visible = !_belowFloor;
+    for (final plate in _baseplate) {
+      plate.visible = !_belowFloor;
+    }
   }
 
   /// Rayo contra las piezas fijas; si no toca ninguna, contra la placa base.
@@ -123,31 +134,47 @@ final class BrickScene {
     sun.position.setValues(14, 30, 10);
     sun.castShadow = true;
     sun.shadow!.mapSize.setValues(2048, 2048);
-    final shadowCam = sun.shadow!.camera as three.OrthographicCamera;
-    shadowCam
-      ..left = -20
-      ..right = 20
-      ..top = 20
-      ..bottom = -20
-      ..near = 1
-      ..far = 80
-      ..updateProjectionMatrix();
+    _sun = sun;
     _scene.add(sun);
     final fill = three.DirectionalLight(0xDDE6FF, 0.35);
     fill.position.setValues(-12, 8, -14);
     _scene.add(fill);
   }
 
-  void _addBaseplate() {
-    final plate = three.Mesh(
-      _parts.geometryById(baseplatePart)!,
-      _materials.of(BrickPalette.green.rgb, BrickLook.normal),
-    );
-    // La placa mide 0.2 de alto; su cara superior queda en y = 0.
-    plate.position.setValues(0, -0.2, 0);
-    plate.receiveShadow = true;
-    _baseplate = plate;
-    _scene.add(plate);
+  /// 32: la placa 3811. 48: tres por tres placas de 16.
+  void _buildBaseplate() {
+    for (final plate in _baseplate) {
+      plate.removeFromParent();
+    }
+    _baseplate.clear();
+    final size = _controller.baseSize;
+    final material = _materials.of(BrickPalette.green.rgb, BrickLook.normal);
+    final centers = size == 32 ? [0.0] : [-16.0, 0.0, 16.0];
+    for (final cx in centers) {
+      for (final cz in centers) {
+        final plate = three.Mesh(
+          _parts.geometryById(size == 32 ? baseplatePart : baseplateTilePart)!,
+          material,
+        );
+        // La placa mide 0.2 de alto; su cara superior queda en y = 0.
+        plate.position.setValues(cx, -0.2, cz);
+        plate.receiveShadow = true;
+        plate.visible = !_belowFloor;
+        _baseplate.add(plate);
+        _scene.add(plate);
+      }
+    }
+    _builtBaseSize = size;
+    final range = size * 0.62;
+    final shadowCam = _sun!.shadow!.camera as three.OrthographicCamera;
+    shadowCam
+      ..left = -range
+      ..right = range
+      ..top = range
+      ..bottom = -range
+      ..near = 1
+      ..far = 100
+      ..updateProjectionMatrix();
   }
 
   _BrickVisual _visualFor(PlacedBrick brick) {
@@ -179,7 +206,7 @@ final class BrickScene {
   void _drop(BrickId id) => _visuals.remove(id)?.mesh.removeFromParent();
 
   bool _onBaseplate(vm.Vector3 p) {
-    final box = AssemblyController.baseplateBox;
+    final box = _controller.assembly.baseplate;
     return p.x >= box.min.x / 2 &&
         p.x <= box.max.x / 2 &&
         p.z >= box.min.z / 2 &&

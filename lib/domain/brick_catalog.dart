@@ -1,4 +1,6 @@
-﻿/// Celda local de la huella sin rotar: `i` a lo largo de x, `j` a lo largo de z.
+﻿import 'road_studs.dart';
+
+/// Celda local de la huella sin rotar: `i` a lo largo de x, `j` a lo largo de z.
 typedef StudCell = (int, int);
 
 enum BrickCategory {
@@ -8,7 +10,10 @@ enum BrickCategory {
   slopes('Pendientes'),
   round('Redondas'),
   special('Especiales'),
-  nature('Naturaleza');
+  nature('Naturaleza'),
+  city('Ciudad'),
+  vehicles('Vehículos'),
+  lateral('Laterales');
 
   const BrickCategory(this.label);
 
@@ -31,6 +36,7 @@ final class BrickType {
     this.studCells,
     this.extraStudPoints = const [],
     this.meshAtOrigin = false,
+    this.rolls = false,
   });
 
   final String id;
@@ -59,6 +65,10 @@ final class BrickType {
   /// asi que la malla no se recentra por su caja.
   final bool meshAtOrigin;
 
+  /// Pieza con ruedas: se apoya en cualquier superficie plana, no solo en
+  /// studs. El chasis rueda sobre la placa base o sobre una calle.
+  final bool rolls;
+
   String get meshAsset => 'assets/parts/$id.glb';
 
   /// Las piezas redondas 1x1 tienen abajo un anillo del diametro del tubo de
@@ -70,8 +80,12 @@ final class BrickType {
   List<StudCell> get topStuds =>
       studCells ?? [for (var i = 0; i < width; i++) for (var j = 0; j < depth; j++) (i, j)];
 
-  /// Todos los studs de arriba en medios studs locales.
-  List<(int, int)> get topStudPoints => [
+  static final Expando<List<(int, int)>> _studPointsCache = Expando();
+
+  /// Todos los studs de arriba en medios studs locales. Se calcula una vez
+  /// por tipo: las calles tienen cientos.
+  List<(int, int)> get topStudPoints =>
+      _studPointsCache[this] ??= [
         for (final (i, j) in topStuds) (2 * i + 1, 2 * j + 1),
         ...extraStudPoints,
       ];
@@ -100,7 +114,7 @@ abstract final class BrickCatalog {
       id: '3004', name: 'Ladrillo 1x2', width: 2, depth: 1, heightPlates: 3,
       category: BrickCategory.bricks);
 
-  static const List<BrickType> all = [
+  static final List<BrickType> all = [
     // Ladrillos
     brick2x2,
     brick2x4,
@@ -189,6 +203,29 @@ abstract final class BrickCatalog {
     BrickType(id: '35757', name: 'Raton', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
     BrickType(id: '30103', name: 'Murcielago', width: 1, depth: 1, heightPlates: 5, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
     BrickType(id: '12891', name: 'Gaviota', width: 1, depth: 1, heightPlates: 6, category: BrickCategory.nature, shape: BrickShape.animal, studCells: [], meshAtOrigin: true),
+    // Ciudad: placas de calle de 32x32 con un plate de alto. Los studs estan
+    // en las aceras; el asfalto es liso. Medidos con analyze.mjs.
+    BrickType(id: '44336', name: 'Calle recta', width: 32, depth: 32, heightPlates: 1, category: BrickCategory.city, shape: BrickShape.tile, studCells: studCellsFromRows(straightRoadStuds)),
+    BrickType(id: '44342', name: 'Calle curva', width: 32, depth: 32, heightPlates: 1, category: BrickCategory.city, shape: BrickShape.tile, studCells: studCellsFromRows(curveRoadStuds)),
+    BrickType(id: '611', name: 'Cruce', width: 32, depth: 32, heightPlates: 1, category: BrickCategory.city, shape: BrickShape.tile, studCells: studCellsFromRows(crossRoadStuds)),
+    BrickType(id: '612', name: 'Calle en T', width: 32, depth: 32, heightPlates: 1, category: BrickCategory.city, shape: BrickShape.tile, studCells: studCellsFromRows(tRoadStuds)),
+    BrickType(id: '98138', name: 'Tile redondo 1x1', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.city, shape: BrickShape.round, studCells: []),
+    BrickType(id: '25269', name: 'Tile esquina redonda 1x1', width: 1, depth: 1, heightPlates: 1, category: BrickCategory.city, shape: BrickShape.tile, studCells: []),
+    BrickType(id: '54200', name: 'Pendiente 31 1x1', width: 1, depth: 1, heightPlates: 2, category: BrickCategory.city, shape: BrickShape.slope, studCells: []),
+    // El stud del jumper cae en el centro de la pieza, entre dos celdas.
+    BrickType(id: '15573', name: 'Plate 1x2 con stud central', width: 2, depth: 1, heightPlates: 1, category: BrickCategory.city, studCells: [], extraStudPoints: [(2, 1)]),
+    // Vehiculos. El chasis es 4600 con dos ruedas (tools/ldraw2glb/composite):
+    // la huella es 2x2 y las ruedas sobresalen a los lados.
+    BrickType(id: 'chasis-4600', name: 'Chasis con ruedas', width: 2, depth: 2, heightPlates: 3, category: BrickCategory.vehicles, rolls: true),
+    BrickType(id: '3787', name: 'Guardabarros 2x4', width: 4, depth: 2, heightPlates: 2, category: BrickCategory.vehicles, studCells: []),
+    BrickType(id: '3788', name: 'Guardabarros 2x4 con studs', width: 4, depth: 2, heightPlates: 2, category: BrickCategory.vehicles, studCells: [(0, 0), (3, 0), (0, 1), (3, 1)]),
+    BrickType(id: '3823', name: 'Parabrisas 2x4x2', width: 4, depth: 2, heightPlates: 6, category: BrickCategory.vehicles, shape: BrickShape.window, studCells: [(0, 0), (3, 0)]),
+    BrickType(id: '3829c01', name: 'Volante', width: 2, depth: 1, heightPlates: 6, category: BrickCategory.vehicles, studCells: []),
+    // Laterales: studs en una cara. El origen LDraw es el centro de la huella.
+    BrickType(id: '87087', name: 'Ladrillo 1x1 con stud lateral', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
+    BrickType(id: '4070', name: 'Ladrillo 1x1 con faro', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
+    BrickType(id: '30414', name: 'Ladrillo 1x4 con studs laterales', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
+    BrickType(id: '11211', name: 'Ladrillo 1x2 con dos studs laterales', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
   ];
 
   static BrickType byId(String id) => all.firstWhere((type) => type.id == id);

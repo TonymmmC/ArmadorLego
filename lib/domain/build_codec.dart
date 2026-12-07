@@ -22,6 +22,8 @@ final class BuildFormatException implements Exception {
 /// {"version":1,"bricks":[{"part":"3003","color":4,"x":0,"y":0,"z":0,"turns":0}]}
 /// ```
 ///
+/// `base` es opcional: lado de la placa base en studs (32 si falta, 48).
+///
 /// `part` es el id del catalogo (numero LDraw), `color` el codigo LDraw,
 /// `x` y `z` van en medios studs, `y` en plates y `turns` en cuartos de
 /// vuelta (0 a 3). Los ids de pieza no se guardan: se asignan al cargar.
@@ -32,7 +34,8 @@ abstract final class BuildCodec {
   static const int maxBricks = 3000;
 
   /// Una pieza por linea: legible y con diffs utiles en el repositorio.
-  static String encode(Iterable<PlacedBrick> bricks) {
+  static String encode(Iterable<PlacedBrick> bricks,
+      {int baseSize = BasePlates.defaultSize}) {
     final sorted = bricks.toList()
       ..sort((a, b) {
         final byY = a.origin.y.compareTo(b.origin.y);
@@ -53,7 +56,28 @@ abstract final class BuildCodec {
           'turns': brick.quarterTurns,
         }),
     ];
-    return '{"version":$version,"bricks":[\n${lines.join(',\n')}\n]}';
+    final base = baseSize == BasePlates.defaultSize ? '' : '"base":$baseSize,';
+    return '{"version":$version,$base"bricks":[\n${lines.join(',\n')}\n]}';
+  }
+
+  /// Lado de la placa base declarado en el texto, sin validar las piezas.
+  /// 32 si no lo declara. Lanza [BuildFormatException] si no es un tamano
+  /// conocido.
+  static int readBaseSize(String source) {
+    final Object? root;
+    try {
+      root = jsonDecode(source);
+    } on FormatException {
+      throw const BuildFormatException('Archivo no válido');
+    }
+    if (root is! Map<String, dynamic>) {
+      throw const BuildFormatException('Archivo no válido');
+    }
+    final base = root['base'] ?? BasePlates.defaultSize;
+    if (base is! int || !BasePlates.sizes.contains(base)) {
+      throw const BuildFormatException('Tamaño de base no válido');
+    }
+    return base;
   }
 
   /// Lee y valida. Devuelve piezas con ids provisorios 1..n; quien las

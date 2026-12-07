@@ -14,12 +14,23 @@ final class BuildEdit {
   bool get isEmpty => removed.isEmpty && added.isEmpty;
 }
 
+/// Tamanos de placa base. El lado se cuenta en studs.
+abstract final class BasePlates {
+  static const int defaultSize = 32;
+  static const List<int> sizes = [32, 48];
+
+  /// Huella centrada en el origen, en medios studs.
+  static GridBox box(int studs) =>
+      GridBox(GridPos(-studs, 0, -studs), GridPos(studs, 0, studs));
+}
+
 /// Construccion sobre una placa base. Conoce colisiones y conexiones.
 final class Assembly {
   Assembly({required this.baseplate});
 
   /// Huella de la placa base en medios studs. La superficie esta en y = 0.
-  final GridBox baseplate;
+  /// Cambia al elegir otro tamano de base.
+  GridBox baseplate;
   final Map<BrickId, PlacedBrick> _bricks = {};
   BrickId _nextId = 1;
 
@@ -95,5 +106,7 @@ final class Assembly {
   /// Contacto real entre `other` y la pieza nueva: un stud entra en la base
   /// de una de las dos, o `other` ya esta apretado sobre la nueva.
   static bool _studContact(PlacedBrick other, PlacedBrick candidate) =>
-      candidate.plugsOnto(other) || other.restsOnStudsOf(candidate);
+      candidate.plugsOnto(other) ||
+      candidate.rollsOn(other) ||
+      other.restsOnStudsOf(candidate);
 }
