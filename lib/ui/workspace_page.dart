@@ -368,6 +368,16 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   List<Widget> _layers() => [
         Positioned.fill(child: _three.build()),
+        // Barra de pieza al pulgar: borde derecho, bajo la mitad de la altura.
+        Positioned(
+          right: 12,
+          top: 0,
+          bottom: 0,
+          child: Align(
+            alignment: const Alignment(0, 0.15),
+            child: PieceBar(controller: _controller, input: _input),
+          ),
+        ),
         if (_showStats)
           Positioned(
             left: 8,

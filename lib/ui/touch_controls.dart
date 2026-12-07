@@ -10,11 +10,14 @@ import 'panel.dart';
 /// Lado de los botones flotantes. Mayor que el minimo tactil de 44 px.
 const double _size = 48;
 
+/// Lado de los botones de la barra de pieza, al alcance del pulgar.
+const double pieceBarButton = 56;
+
 /// Botones flotantes de pantallas tactiles, sobre la barra inferior.
 ///
-/// Izquierda: deshacer y rehacer, siempre visibles. Derecha: rotar y quitar
-/// mientras hay una pieza seleccionada o en el aire, y listo al colocar
-/// varias. Reemplazan R, Supr y Ctrl+Z / Ctrl+Y.
+/// Izquierda: deshacer y rehacer, siempre visibles. Derecha: listo al colocar
+/// varias. Rotar y quitar viven en `PieceBar`. Reemplazan R, Supr y
+/// Ctrl+Z / Ctrl+Y.
 final class TouchActions extends StatelessWidget {
   const TouchActions({super.key, required this.controller, required this.input});
 
@@ -34,9 +37,6 @@ final class TouchActions extends StatelessWidget {
           ]),
           builder: (context, _) {
             final idle = controller.drag == null;
-            final hasTarget =
-                input.selection.value != null || controller.drag != null;
-            final showContext = input.touchMode.value && hasTarget;
             final showDone = input.touchMode.value && input.stamping.value;
             final adding = input.adding.value;
             return Row(children: [
@@ -76,19 +76,62 @@ final class TouchActions extends StatelessWidget {
                 _DoneButton(onPressed: input.stopStamping),
                 const SizedBox(width: 8),
               ],
-              if (showContext && !adding) ...[
-                _RoundButton(
-                  icon: LucideIcons.rotateCw,
-                  label: 'Rotar',
-                  onPressed: input.rotateCurrent,
-                ),
-                const SizedBox(width: 8),
-                _RoundButton(
-                  icon: LucideIcons.trash2,
-                  label: 'Quitar',
-                  onPressed: input.removeCurrent,
-                ),
-              ],
+            ]);
+          },
+        ),
+      );
+}
+
+/// Barra flotante vertical al borde derecho, a la altura del pulgar: rotar y
+/// quitar mientras hay una pieza o un grupo seleccionado o en el aire. Solo
+/// con un dedo; el mouse usa R y Supr.
+final class PieceBar extends StatelessWidget {
+  const PieceBar({super.key, required this.controller, required this.input});
+
+  final AssemblyController controller;
+  final ViewportInput input;
+
+  /// La barra se muestra con un dedo y una pieza o grupo como objetivo.
+  static bool visibleFor({
+    required bool touch,
+    required bool hasTarget,
+    required bool adding,
+  }) =>
+      touch && hasTarget && !adding;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => input.claimUi(),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([
+            controller,
+            input.selection,
+            input.adding,
+            input.touchMode,
+          ]),
+          builder: (context, _) {
+            final hasTarget =
+                input.selection.value != null || controller.drag != null;
+            if (!visibleFor(
+                touch: input.touchMode.value,
+                hasTarget: hasTarget,
+                adding: input.adding.value)) {
+              return const SizedBox.shrink();
+            }
+            return Column(mainAxisSize: MainAxisSize.min, children: [
+              _RoundButton(
+                icon: LucideIcons.rotateCw,
+                label: 'Rotar',
+                size: pieceBarButton,
+                onPressed: input.rotateCurrent,
+              ),
+              const SizedBox(height: 12),
+              _RoundButton(
+                icon: LucideIcons.trash2,
+                label: 'Quitar',
+                size: pieceBarButton,
+                onPressed: input.removeCurrent,
+              ),
             ]);
           },
         ),
@@ -97,11 +140,15 @@ final class TouchActions extends StatelessWidget {
 
 final class _RoundButton extends StatelessWidget {
   const _RoundButton(
-      {required this.icon, required this.label, required this.onPressed});
+      {required this.icon,
+      required this.label,
+      required this.onPressed,
+      this.size = _size});
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -118,9 +165,9 @@ final class _RoundButton extends StatelessWidget {
           ],
         ),
         child: ShadIconButton.outline(
-          width: _size,
-          height: _size,
-          iconSize: 20,
+          width: size,
+          height: size,
+          iconSize: size > _size ? 24 : 20,
           backgroundColor: scheme.card,
           icon: Icon(icon),
           onPressed: onPressed,

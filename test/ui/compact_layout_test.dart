@@ -31,6 +31,11 @@ void main() {
     await tester.pumpWidget(ShadApp(
       home: Stack(children: [
         Positioned(
+          right: 12,
+          top: 300,
+          child: PieceBar(controller: controller, input: input),
+        ),
+        Positioned(
           left: 8,
           right: 8,
           bottom: 8,
