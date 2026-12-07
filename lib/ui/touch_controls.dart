@@ -405,13 +405,12 @@ final class _CompactBarState extends State<CompactBar> {
 
   /// Alto del menu: lo que queda bajo la barra. El panel ocupa unos 26 px
   /// mas por su relleno y borde; el resto es margen con el borde inferior.
-  /// El panel se dibuja fuera de la capa de escala, pero hereda su
-  /// MediaQuery: el alto real es ese alto por el factor.
   double _menuMaxHeight(BuildContext overlay) {
-    final screen = MediaQuery.sizeOf(overlay).height * UiScale.of(overlay);
+    final screen = MediaQuery.sizeOf(overlay).height;
     final box = context.findRenderObject();
+    final layer = Overlay.maybeOf(context)?.context.findRenderObject();
     final barBottom = box is RenderBox && box.hasSize
-        ? box.localToGlobal(Offset(0, box.size.height)).dy
+        ? box.localToGlobal(Offset(0, box.size.height), ancestor: layer).dy
         : 0.0;
     return math.max(120.0, screen - barBottom - 4 - 26 - 8);
   }

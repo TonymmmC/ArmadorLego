@@ -129,6 +129,23 @@ void main() {
         expectNoLayoutErrors(tester);
       });
 
+      testWidgets('los paneles miden segun el factor de la interfaz',
+          (tester) async {
+        await pump(tester, size);
+        await openMenu(tester);
+        final menuWidth = panelRect(tester).width;
+        // El panel mide 240 de contenido a escala completa.
+        expect(menuWidth, closeTo(240 * size.factor, 0.5));
+        await tester.tapAt(const Offset(5, 400));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(LucideIcons.shapes));
+        await tester.pumpAndSettle();
+        final item = tester.getRect(find.text('Animado'));
+        // Una fila de 14 px de texto no pasa de 14 px escalada.
+        expect(item.height, closeTo(14 * size.factor, 0.5));
+        expectNoLayoutErrors(tester);
+      });
+
       testWidgets('en una pantalla baja el panel se acorta y hace scroll',
           (tester) async {
         const short = Size(390, 560);

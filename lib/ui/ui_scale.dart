@@ -33,6 +33,10 @@ final class UiScale extends InheritedWidget {
 /// hijo ve un lienzo de `1 / factor` veces el tamano real, asi que todo lo
 /// que mide en pixeles (botones, iconos, texto, paneles, margenes) se achica
 /// por igual. Los toques se traducen solos.
+///
+/// Lleva su propio [Overlay]: los menus y popovers del hijo se montan en el
+/// y se escalan igual que la interfaz, en vez de dibujarse a tamano real en
+/// el [Overlay] de la app.
 final class UiScaleLayer extends StatelessWidget {
   const UiScaleLayer({super.key, required this.factor, required this.child});
 
@@ -42,7 +46,7 @@ final class UiScaleLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (factor == 1) {
-      return UiScale(factor: 1, child: child);
+      return UiScale(factor: 1, child: _ScaledOverlay(child: child));
     }
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth / factor;
@@ -67,11 +71,44 @@ final class UiScaleLayer extends StatelessWidget {
                 viewPadding: media.viewPadding / factor,
                 viewInsets: media.viewInsets / factor,
               ),
-              child: UiScale(factor: factor, child: child),
+              child: UiScale(
+                  factor: factor, child: _ScaledOverlay(child: child)),
             ),
           ),
         ),
       );
     });
   }
+}
+
+/// [Overlay] con una sola entrada que dibuja `child` y la rehace cuando
+/// `child` cambia.
+final class _ScaledOverlay extends StatefulWidget {
+  const _ScaledOverlay({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ScaledOverlay> createState() => _ScaledOverlayState();
+}
+
+final class _ScaledOverlayState extends State<_ScaledOverlay> {
+  late final OverlayEntry _entry = OverlayEntry(builder: (_) => widget.child);
+
+  @override
+  void didUpdateWidget(_ScaledOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _entry.markNeedsBuild();
+  }
+
+  @override
+  void dispose() {
+    _entry.remove();
+    _entry.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Overlay(initialEntries: [_entry]);
 }
