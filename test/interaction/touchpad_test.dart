@@ -170,6 +170,7 @@ void main() {
       await tester.pumpWidget(Directionality(
         textDirection: TextDirection.ltr,
         child: Listener(
+          behavior: HitTestBehavior.opaque,
           onPointerSignal: input.onPointerSignal,
           child: Stack(children: [
             Positioned.fill(child: const SizedBox.expand()),
