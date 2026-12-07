@@ -480,7 +480,37 @@ final class ViewportInput {
       surface = _surfaceOf(hit, anchor);
     }
     if (surface == null) return;
-    _controller.dragTo(_candidateOrigins(surface, anchor));
+    _controller.dragTo(_candidateOrigins(surface, anchor),
+        exactTargets: _hangTargets(hit, anchor));
+  }
+
+  /// Apuntar a la mitad baja de la cara lateral de una pieza elevada ofrece
+  /// colgar la pieza debajo, encajada en su base. Se prueba antes que
+  /// ponerla al lado; si choca o no encaja, queda el comportamiento normal.
+  List<GridPos> _hangTargets(ScenePick? hit, PlacedBrick anchor) {
+    final id = hit?.brickId;
+    if (hit == null || id == null) return const [];
+    final brick = _controller.assembly.brickById(id);
+    if (brick == null || brick.origin.y == 0) return const [];
+    final bottom = brick.origin.y * LegoUnits.plateHeight;
+    final half = brick.type.heightPlates * LegoUnits.plateHeight / 2;
+    if (hit.point.y >= bottom + half) return const [];
+    final level = brick.origin.y - anchor.type.heightPlates;
+    if (level < 0) return const [];
+    final box = brick.bounds;
+    double clamp(double v, int lo, int hi) {
+      final low = lo / 2 + 0.5;
+      final high = hi / 2 - 0.5;
+      return v.clamp(low, high < low ? low : high).toDouble();
+    }
+    final center = vm.Vector2(clamp(hit.point.x, box.min.x, box.max.x),
+        clamp(hit.point.z, box.min.z, box.max.z));
+    final base = _candidateOrigins(_Surface(center, level), anchor);
+    return [
+      for (final origin in base)
+        for (final (dx, dz) in const [(0, 0), (2, 0), (-2, 0), (0, 2), (0, -2)])
+          GridPos(origin.x + dx, origin.y, origin.z + dz),
+    ];
   }
 
   /// Origenes candidatos en medios studs.

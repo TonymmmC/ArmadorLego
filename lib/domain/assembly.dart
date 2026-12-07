@@ -126,9 +126,26 @@ final class Assembly {
       for (final above in _restingOn(current)) {
         if (stack.add(above.id)) pending.add(above);
       }
+      // Lo que cuelga por debajo solo se sostiene de esta pieza: sube con ella.
+      for (final below in _hangingFrom(current, stack)) {
+        if (stack.add(below.id)) pending.add(below);
+      }
     }
     return stack;
   }
+
+  /// Piezas bajo `holder`, encajadas en su base, que no tienen otro apoyo
+  /// que el conjunto levantado: ni placa base ni una pieza fuera de el.
+  Iterable<PlacedBrick> _hangingFrom(PlacedBrick holder, Set<BrickId> lifted) =>
+      _bricks.values.where((below) =>
+          !lifted.contains(below.id) &&
+          below.origin.y > 0 &&
+          below.top == holder.origin.y &&
+          holder.plugsOnto(below) &&
+          !_bricks.values.any((support) =>
+              !lifted.contains(support.id) &&
+              support.id != below.id &&
+              (below.plugsOnto(support) || below.rollsOn(support))));
 
   Iterable<PlacedBrick> _restingOn(PlacedBrick base) =>
       _bricks.values.where((other) => other.restsOnStudsOf(base));

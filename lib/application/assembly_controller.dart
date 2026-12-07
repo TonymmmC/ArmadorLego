@@ -120,11 +120,16 @@ final class AssemblyController extends ChangeNotifier {
 
   /// `anchorTargets` son origenes candidatos del ancla, en orden de
   /// preferencia; el solver fija la altura y se queda con el primero valido.
-  void dragTo(List<GridPos> anchorTargets) {
+  ///
+  /// `exactTargets` se prueban antes y sin subir ni bajar: colgar bajo una
+  /// pieza elevada.
+  void dragTo(List<GridPos> anchorTargets,
+      {List<GridPos> exactTargets = const []}) {
     final drag = _drag;
     if (drag == null || anchorTargets.isEmpty) return;
     _update(() {
-      drag.placement = _solver.solveFirstValid(drag.group, anchorTargets);
+      drag.placement = _solver.solveFirstValid(drag.group, anchorTargets,
+          exact: exactTargets);
       drag.group = drag.placement.group;
       drag.isVisible = true;
     });

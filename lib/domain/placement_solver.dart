@@ -25,7 +25,13 @@ final class PlacementSolver {
   ///
   /// El primero es el encaje normal, alineado a celdas. Los siguientes van
   /// corridos medio stud: solo sirven sobre studs centrales (cono 2x2).
-  Placement solveFirstValid(DragGroup group, List<GridPos> targets) {
+  Placement solveFirstValid(DragGroup group, List<GridPos> targets,
+      {List<GridPos> exact = const []}) {
+    // Los destinos exactos van primero: colgar bajo una pieza elevada.
+    for (final target in exact) {
+      final placement = solveExact(group, target);
+      if (placement.isValid) return placement;
+    }
     Placement? first;
     for (final target in targets) {
       final placement = solve(group, target);
@@ -33,6 +39,16 @@ final class PlacementSolver {
       first ??= placement;
     }
     return first!;
+  }
+
+  /// Coloca el grupo justo en `target`, sin subir ni bajar. Es valido si no
+  /// choca, cabe y esta encajado: sirve para colgar una pieza bajo otra,
+  /// donde el solver normal la dejaria caer al suelo.
+  Placement solveExact(DragGroup group, GridPos target) {
+    final candidate = group.translated(target - group.anchor.origin);
+    return Placement(candidate,
+        isValid: candidate.lowestLevel >= 0 &&
+            _isValid(candidate, group.ids));
   }
 
   /// `target` es el origen deseado del ancla. Su `y` es la altura preferida.
