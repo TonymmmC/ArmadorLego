@@ -80,6 +80,21 @@ final class BrickScene implements ScenePicker {
   /// el cuadro no recorre las piezas.
   final Set<_BrickVisual> _moving = {};
 
+  /// Un dedo sostiene una pieza: el grupo tomado se eleva sobre su destino y
+  /// una huella marca donde caera.
+  bool get carrying => _carrying;
+  set carrying(bool value) {
+    if (value == _carrying) return;
+    _carrying = value;
+    sync();
+  }
+
+  bool _carrying = false;
+
+  /// Alto, en studs, al que flota el grupo tomado con un dedo.
+  static const double carryLift = 0.8;
+  _InstanceGroup? _footprint;
+
   /// Geometrias sin uso que se toleran antes de liberar memoria.
   static const int _spareParts = 8;
   int _fixedVersion = -1;
@@ -132,6 +147,7 @@ final class BrickScene implements ScenePicker {
     var changed = false;
     final alive = <BrickId>{};
     final highlighted = _highlightedIds();
+    final dragged = _controller.draggedIds;
     final bricks = _controller.sceneBricks;
     _requestParts([for (final brick in bricks) brick.type]);
     for (final brick in bricks) {
@@ -139,7 +155,8 @@ final class BrickScene implements ScenePicker {
       if (!_parts.has(brick.type.id)) continue;
       final created = !_visuals.containsKey(brick.id);
       final visual = _visualFor(brick);
-      final moved = visual.retarget(brick, _lookOf(brick, highlighted));
+      final lift = _carrying && dragged.contains(brick.id) ? carryLift : 0.0;
+      final moved = visual.retarget(brick, _lookOf(brick, highlighted), lift);
       if (moved || created) {
         _place(visual);
         if (!visual.frozen) _moving.add(visual);
@@ -149,7 +166,57 @@ final class BrickScene implements ScenePicker {
     final gone = _visuals.keys.where((id) => !alive.contains(id)).toList();
     gone.forEach(_drop);
     if (changed || gone.isNotEmpty) governor.markScene();
+    _syncFootprint(bricks);
     _trimParts(bricks);
+  }
+
+  /// Huella del destino exacto del grupo tomado: un rectangulo plano por
+  /// pieza de la capa mas baja, sobre la superficie donde caera.
+  void _syncFootprint(Iterable<PlacedBrick> bricks) {
+    final drag = _controller.drag;
+    final held = _carrying && drag != null
+        ? [for (final b in bricks) if (drag.group.ids.contains(b.id)) b]
+        : const <PlacedBrick>[];
+    final group = _footprint;
+    if (held.isEmpty) {
+      if (group != null && group.mesh.count != 0) {
+        group.count = 0;
+        governor.markScene();
+      }
+      return;
+    }
+    final base = held.map((b) => b.origin.y).reduce(math.min);
+    final footprint = _footprint ??= _InstanceGroup(
+        _scene,
+        three.BoxGeometry(1, 1, 1),
+        three.MeshBasicMaterial.fromMap({
+          'color': 0xFFFFFF,
+          'transparent': true,
+          'opacity': 0.85,
+          'depthWrite': false,
+        }),
+        BrickLook.normal)
+      ..mesh.castShadow = false
+      ..mesh.receiveShadow = false;
+    final color = (drag?.placement.isValid ?? false) ? 0x00E5FF : 0xFF1744;
+    final matrix = three.Matrix4();
+    var i = 0;
+    for (final brick in held) {
+      if (brick.origin.y != base) continue;
+      final box = brick.bounds;
+      footprint.ensure(i + 1);
+      matrix.compose(
+        three.Vector3((box.min.x + box.max.x) / 4,
+            base * LegoUnits.plateHeight + 0.03, (box.min.z + box.max.z) / 4),
+        three.Quaternion(),
+        three.Vector3((box.max.x - box.min.x) / 2, 0.04,
+            (box.max.z - box.min.z) / 2),
+      );
+      footprint.write(i, matrix, color);
+      i++;
+    }
+    footprint.count = i;
+    governor.markScene();
   }
 
   /// Libera las geometrias que ninguna pieza usa, cuando sobran varias.
@@ -546,8 +613,8 @@ final class _BrickVisual {
   bool _frozen = false;
 
   /// Devuelve true si la pose, el color o el aspecto cambiaron.
-  bool retarget(PlacedBrick brick, BrickLook newLook) {
-    final goal = worldPositionOf(brick);
+  bool retarget(PlacedBrick brick, BrickLook newLook, [double lift = 0]) {
+    final goal = worldPositionOf(brick)..y += lift;
     final yaw = yawOf(brick);
     final posed = (goal - _goal).length2 > 1e-10 || yaw != _goalYaw;
     final changed = posed || newLook != look || brick.color.rgb != rgb;

@@ -123,6 +123,7 @@ final class _WorkspacePageState extends State<WorkspacePage> {
       }
     });
     _input.scene = scene;
+    _input.carrying.addListener(() => scene.carrying = _input.carrying.value);
     _scene = scene;
   }
 

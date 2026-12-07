@@ -1,6 +1,7 @@
 import 'package:brick_assembler/application/assembly_controller.dart';
 import 'package:brick_assembler/domain/grid.dart';
 import 'package:brick_assembler/interaction/camera_rig.dart';
+import 'package:brick_assembler/interaction/touch_gestures.dart';
 import 'package:brick_assembler/interaction/viewport_input.dart';
 import 'package:brick_assembler/rendering/brick_scene.dart';
 import 'dart:math' as math;
@@ -236,4 +237,22 @@ void main() {
     input.onPointerUp(_up(1, const Offset(290, 340)));
     expect(controller.drag, isNull);
   });
+
+  test('con un dedo la pieza apunta un dedo de ancho sobre el toque', () {
+    expect(TouchGestures.liftPixels, inInclusiveRange(40, 56));
+    placeCenterBrick();
+    input.onPointerDown(_down(1, const Offset(200, 400)));
+    input.onPointerMove(
+        _move(1, const Offset(200, 600), delta: const Offset(0, 200)));
+    input.flush();
+    final anchor = controller.drag!.group.anchor;
+    // Rayo falso: z = (1 - 2 * y / 800) * -10 * -1 con y = toque - desfase.
+    double zAt(double y) => (2 * y / 800 - 1) * 10;
+    int snapped(double y) =>
+        2 * (((zAt(y) - anchor.spanZ / 2) * 2) / 2).round();
+    expect(anchor.origin.z, snapped(600 - TouchGestures.liftPixels));
+    expect(anchor.origin.z, isNot(snapped(600)));
+    input.onPointerUp(_up(1, const Offset(200, 600)));
+  });
 }
+

@@ -9,9 +9,9 @@ abstract final class TouchGestures {
   /// tiembla mas que el mouse.
   static const double tapSlop = 10;
 
-  /// Altura sobre el dedo a la que se sostiene la pieza arrastrada, para que
-  /// el dedo no tape el punto de encaje.
-  static const double liftPixels = 84;
+  /// Distancia sobre el dedo a la que apunta la pieza arrastrada: cerca de
+  /// un dedo de ancho, lo justo para que el dedo no tape el punto de encaje.
+  static const double liftPixels = 48;
 
   /// Pendiente de `CameraRig.zoomAt`: factor = exp(delta * 0.0012).
   static const double _zoomSensitivity = 0.0012;
