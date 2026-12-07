@@ -101,6 +101,7 @@ final class Assembly {
   BrickId allocateId() => _nextId++;
 
   void apply(BuildEdit edit) {
+    _version++;
     for (final brick in edit.removed) {
       _bricks.remove(brick.id);
     }
@@ -149,40 +150,75 @@ final class Assembly {
     return studs.containsAll(grip);
   }
 
-  /// La pieza y todo lo que esta encajado encima, en cadena.
+  /// Lo que se levanta al tomar la pieza `rootId`: ella y las piezas que
+  /// quedarian sueltas, sin camino hasta la placa base, si se la quita. Es lo
+  /// que se sostiene solo a traves de ella, hacia arriba o hacia abajo.
   ///
-  /// Levantar un ladrillo real tambien levanta lo que tiene encima.
-  Set<BrickId> stackFrom(BrickId rootId) {
-    final stack = <BrickId>{rootId};
-    final pending = <PlacedBrick>[_bricks[rootId]!];
+  /// Nunca incluye las piezas de las que cuelga ni las que la sostienen: una
+  /// pieza apoyada tambien en otra torre se queda donde esta. Con `single`
+  /// devuelve solo la pieza.
+  Set<BrickId> stackFrom(BrickId rootId, {bool single = false}) {
+    if (single) return {rootId};
+    final graph = _connectivity();
+    final before = graph.reachable(null);
+    final after = graph.reachable(rootId);
+    final group = <BrickId>{rootId};
+    if (before.contains(rootId)) {
+      group.addAll(before.where((id) => !after.contains(id)));
+      return group;
+    }
+    // Una pieza que ya estaba suelta lleva consigo lo suelto que la rodea.
+    final pending = [rootId];
     while (pending.isNotEmpty) {
-      final current = pending.removeLast();
-      for (final above in _restingOn(current)) {
-        if (stack.add(above.id)) pending.add(above);
-      }
-      // Lo que cuelga por debajo solo se sostiene de esta pieza: sube con ella.
-      for (final below in _hangingFrom(current, stack)) {
-        if (stack.add(below.id)) pending.add(below);
+      for (final next in graph.neighbors[pending.removeLast()] ?? const []) {
+        if (!before.contains(next) && group.add(next)) pending.add(next);
       }
     }
-    return stack;
+    return group;
   }
 
-  /// Piezas bajo `holder`, encajadas en su base, que no tienen otro apoyo
-  /// que el conjunto levantado: ni placa base ni una pieza fuera de el.
-  Iterable<PlacedBrick> _hangingFrom(PlacedBrick holder, Set<BrickId> lifted) =>
-      _bricks.values.where((below) =>
-          !lifted.contains(below.id) &&
-          below.origin.y > 0 &&
-          below.top == holder.origin.y &&
-          holder.plugsOnto(below) &&
-          !_bricks.values.any((support) =>
-              !lifted.contains(support.id) &&
-              support.id != below.id &&
-              (below.plugsOnto(support) || below.rollsOn(support))));
+  /// Grafo de conexiones, calculado una vez por cambio de la construccion.
+  _Connectivity _connectivity() {
+    final cached = _connectivityCache;
+    if (cached != null && cached.version == _version) return cached;
+    final graph = _Connectivity(_version);
+    final byBottom = <int, List<PlacedBrick>>{};
+    final byTop = <int, List<PlacedBrick>>{};
+    for (final brick in _bricks.values) {
+      byBottom.putIfAbsent(brick.origin.y, () => []).add(brick);
+      byTop.putIfAbsent(brick.top, () => []).add(brick);
+      if (brick.origin.y == 0 && brick.fitsBaseplateStuds()) {
+        graph.grounded.add(brick.id);
+      }
+    }
+    for (final lower in _bricks.values) {
+      for (final upper in byBottom[lower.top] ?? const <PlacedBrick>[]) {
+        // La pieza redonda apretada entre studs se sostiene con el anillo
+        // completo: se resuelve aparte, en `reachable`.
+        final contact =
+            upper.plugsOnto(lower) || upper.rollsOn(lower);
+        if (contact) graph.link(lower.id, upper.id);
+      }
+    }
+    for (final brick in _bricks.values) {
+      final grip = brick.gripPoints;
+      if (grip.isEmpty || graph.grounded.contains(brick.id)) continue;
+      graph.grips.add(_Grip(brick.id, brick.origin.y, grip));
+      for (final lower in byTop[brick.origin.y] ?? const <PlacedBrick>[]) {
+        for (final point in lower.worldStudPoints) {
+          if (grip.contains(point)) {
+            (graph.studOwners[(brick.origin.y, point)] ??= []).add(lower.id);
+          }
+        }
+      }
+    }
+    return _connectivityCache = graph;
+  }
 
-  Iterable<PlacedBrick> _restingOn(PlacedBrick base) =>
-      _bricks.values.where((other) => other.restsOnStudsOf(base));
+  _Connectivity? _connectivityCache;
+
+  /// Sube con cada cambio de las piezas: invalida el grafo guardado.
+  int _version = 0;
 
   Iterable<PlacedBrick> _others(Set<BrickId> ignored) =>
       _bricks.values.where((brick) => !ignored.contains(brick.id));
@@ -193,4 +229,65 @@ final class Assembly {
       candidate.plugsOnto(other) ||
       candidate.rollsOn(other) ||
       other.restsOnStudsOf(candidate);
+}
+
+/// Conexiones entre piezas y piezas apoyadas en la placa base.
+final class _Connectivity {
+  _Connectivity(this.version);
+
+  final int version;
+  final Set<BrickId> grounded = {};
+  final Map<BrickId, List<BrickId>> neighbors = {};
+
+  /// Piezas redondas que se sostienen apretadas entre studs.
+  final List<_Grip> grips = [];
+
+  /// Piezas que aportan el stud `point` bajo el nivel `y`.
+  final Map<(int, HalfStudPoint), List<BrickId>> studOwners = {};
+
+  void link(BrickId a, BrickId b) {
+    (neighbors[a] ??= []).add(b);
+    (neighbors[b] ??= []).add(a);
+  }
+
+  /// Piezas con camino hasta la placa base, sin pasar por `excluded`.
+  Set<BrickId> reachable(BrickId? excluded) {
+    final seen = <BrickId>{
+      for (final id in grounded)
+        if (id != excluded) id,
+    };
+    final pending = seen.toList();
+    var grew = true;
+    while (grew) {
+      while (pending.isNotEmpty) {
+        for (final next
+            in neighbors[pending.removeLast()] ?? const <BrickId>[]) {
+          if (next != excluded && seen.add(next)) pending.add(next);
+        }
+      }
+      // Una pieza apretada solo se sostiene con sus cuatro studs a mano.
+      grew = false;
+      for (final grip in grips) {
+        if (grip.id == excluded || seen.contains(grip.id)) continue;
+        final held = grip.points.every((point) =>
+            (studOwners[(grip.level, point)] ?? const <BrickId>[])
+                .any((owner) => owner != excluded && seen.contains(owner)));
+        if (held) {
+          seen.add(grip.id);
+          pending.add(grip.id);
+          grew = true;
+        }
+      }
+    }
+    return seen;
+  }
+}
+
+/// Pieza apretada entre cuatro studs del nivel `level`.
+final class _Grip {
+  const _Grip(this.id, this.level, this.points);
+
+  final BrickId id;
+  final int level;
+  final Set<HalfStudPoint> points;
 }

@@ -189,10 +189,11 @@ void main() {
 
     test('lo colgado que tambien se apoya abajo no sube con el techo', () {
       roof();
-      // Pieza bajo el techo y sobre otra pieza que no sube con el techo.
+      // Pieza bajo el techo y sobre otra pieza apoyada en la placa base.
       final hanging = _brick(9, '3023', const GridPos(2, 2, 0));
       final support = _brick(10, '3022', const GridPos(2, 1, 0));
-      assembly.apply(BuildEdit(added: [support, hanging]));
+      final under = _brick(11, '3022', const GridPos(2, 0, 0));
+      assembly.apply(BuildEdit(added: [under, support, hanging]));
       expect(assembly.stackFrom(5), {5});
     });
   });

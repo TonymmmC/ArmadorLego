@@ -161,10 +161,12 @@ final class AssemblyController extends ChangeNotifier {
     if (id != _hovered) _update(() => _hovered = id);
   }
 
-  /// Toma una pieza y todo lo que tiene encajado encima.
-  void beginMove(BrickId id) {
+  /// Toma una pieza y lo que solo se sostiene a traves de ella. Con `single`
+  /// toma solo la pieza.
+  void beginMove(BrickId id, {bool single = false}) {
     final members = [
-      for (final stackId in assembly.stackFrom(id)) assembly.brickById(stackId)!,
+      for (final stackId in assembly.stackFrom(id, single: single))
+        assembly.brickById(stackId)!,
     ];
     _update(() => _drag = DragSession(
           group: DragGroup(anchorId: id, members: members),

@@ -58,6 +58,8 @@ PointerUpEvent _up(int id, Offset p) =>
     PointerUpEvent(pointer: id, kind: PointerDeviceKind.touch, position: p, device: id);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late AssemblyController controller;
   late CameraRig rig;
   late ViewportInput input;

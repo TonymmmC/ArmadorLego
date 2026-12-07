@@ -523,6 +523,9 @@ final class ViewportInput {
     }
     if (_isDoubleClick(id)) _focusOn(id);
     _pressedId = id;
+    _pressedClock
+      ..reset()
+      ..start();
     _grabDelta = _centerOf(_controller.assembly.brickById(id)!) - _xz(hit!.point);
     _mode = _Mode.pressingBrick;
   }
@@ -634,9 +637,19 @@ final class ViewportInput {
     _dragAt(position);
   }
 
+  /// Mantener el dedo quieto sobre una pieza antes de arrastrar la toma sola.
+  static const Duration holdForSingle = Duration(milliseconds: 450);
+
+  final Stopwatch _pressedClock = Stopwatch();
+
   void _startMove() {
     _controller.setHovered(null);
-    _controller.beginMove(_pressedId!);
+    // Un clic con Alt, o una pulsacion larga en tactil, toma solo la pieza,
+    // sin lo que cuelga de ella.
+    final single = _touch
+        ? _pressedClock.elapsed >= holdForSingle
+        : HardwareKeyboard.instance.isAltPressed;
+    _controller.beginMove(_pressedId!, single: single);
     _mode = _Mode.draggingBrick;
     if (_touch) _grabDelta = vm.Vector2.zero();
     _beginCarry();
