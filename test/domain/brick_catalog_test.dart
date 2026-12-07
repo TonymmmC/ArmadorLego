@@ -32,4 +32,23 @@ void main() {
           reason: category.label);
     }
   });
+  catalogLanguageTests();
+}
+
+void catalogLanguageTests() {
+  test('las categorias y los nombres estan en espanol', () {
+    expect(BrickCategory.plates.label, 'Placas');
+    expect(BrickCategory.tiles.label, 'Lisas');
+    const english = ['Plate', 'Tile', 'Technic', 'Brick ', 'Slope', 'Window'];
+    for (final type in BrickCatalog.all) {
+      for (final word in english) {
+        expect(type.name.startsWith(word), isFalse,
+            reason: '${type.id} ${type.name}');
+      }
+    }
+    for (final category in BrickCategory.values) {
+      expect(english.any(category.label.startsWith), isFalse,
+          reason: category.label);
+    }
+  });
 }
