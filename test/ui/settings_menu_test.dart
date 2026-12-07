@@ -36,11 +36,11 @@ void main() {
 
   testWidgets('la opcion elegida lleva palomita', (tester) async {
     await pump(tester);
-    expect(find.byIcon(LucideIcons.check), findsOneWidget);
+    expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
     await tester.tap(find.text('Media'));
     await tester.pumpAndSettle();
     expect(settings.quality, QualityChoice.medium);
-    expect(find.byIcon(LucideIcons.check), findsOneWidget);
+    expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
   });
 
   testWidgets('elegir guarda la calidad', (tester) async {
@@ -48,5 +48,18 @@ void main() {
     await tester.tap(find.text('Baja'));
     await tester.pumpAndSettle();
     expect(AppSettings(store, touchFirst: true).quality, QualityChoice.low);
+  });
+
+  testWidgets('lista Pequeño, Mediano y Grande y guarda el tamaño',
+      (tester) async {
+    await pump(tester);
+    for (final label in ['Pequeño', 'Mediano', 'Grande']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.tap(find.text('Pequeño'));
+    await tester.pumpAndSettle();
+    expect(settings.uiSize, UiSize.small);
+    expect(AppSettings(store, touchFirst: true).uiSize, UiSize.small);
+    expect(find.byIcon(LucideIcons.check), findsNWidgets(2));
   });
 }

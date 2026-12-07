@@ -8,6 +8,7 @@ import '../interaction/viewport_input.dart';
 import 'file_menus.dart';
 import 'panel.dart';
 import 'settings_menu.dart';
+import 'ui_scale.dart';
 
 /// Lado de los botones flotantes. Mayor que el minimo tactil de 44 px.
 const double _size = 48;
@@ -231,8 +232,10 @@ final class _LabeledButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onPressed,
         child: Container(
-          width: stacked ? pieceBarButton + 8 : null,
-          height: stacked ? pieceBarButton + 8 : _size,
+          width: stacked ? UiScale.target(context, pieceBarButton + 8) : null,
+          height: stacked
+              ? UiScale.target(context, pieceBarButton + 8)
+              : UiScale.target(context, _size),
           padding: EdgeInsets.symmetric(horizontal: stacked ? 4 : 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -308,8 +311,8 @@ final class _RoundButton extends StatelessWidget {
           ],
         ),
         child: ShadIconButton.outline(
-          width: _size,
-          height: _size,
+          width: UiScale.target(context, _size),
+          height: UiScale.target(context, _size),
           iconSize: 20,
           backgroundColor: scheme.card,
           icon: Icon(icon),
@@ -336,7 +339,7 @@ final class _DoneButton extends StatelessWidget {
           ],
         ),
         child: ShadButton(
-          height: _size,
+          height: UiScale.target(context, _size),
           leading: const Icon(LucideIcons.check, size: 18),
           onPressed: onPressed,
           child: Text(label),
@@ -414,7 +417,7 @@ final class _CompactBarState extends State<CompactBar> {
             onAddBuild: widget.onAddBuild,
             onBaseSize: widget.onBaseSize,
             onDone: () {},
-            size: 48,
+            size: UiScale.target(context, 48),
           ),
           Padding(
             padding: const EdgeInsets.only(left: 2),
@@ -422,8 +425,8 @@ final class _CompactBarState extends State<CompactBar> {
               button: true,
               label: 'Piezas',
               child: ShadIconButton.ghost(
-                width: 48,
-                height: 48,
+                width: UiScale.target(context, 48),
+                height: UiScale.target(context, 48),
                 iconSize: 20,
                 icon: const Icon(LucideIcons.list),
                 backgroundColor: widget.partsOpen ? scheme.accent : null,
@@ -453,8 +456,8 @@ final class _CompactBarState extends State<CompactBar> {
               ]),
             ),
             child: ShadIconButton.ghost(
-              width: 48,
-              height: 48,
+              width: UiScale.target(context, 48),
+              height: UiScale.target(context, 48),
               iconSize: 20,
               icon: const Icon(LucideIcons.ellipsis),
               onPressed: _menu.toggle,

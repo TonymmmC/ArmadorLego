@@ -30,6 +30,16 @@ final class SettingsMenu extends StatelessWidget {
                   onPicked?.call();
                 },
               ),
+            const _Heading('Tamaño'),
+            for (final size in UiSize.values)
+              _Choice(
+                label: size.label,
+                selected: settings.uiSize == size,
+                onPressed: () {
+                  settings.setUiSize(size);
+                  onPicked?.call();
+                },
+              ),
           ],
         ),
       );

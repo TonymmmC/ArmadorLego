@@ -27,6 +27,7 @@ import 'parts_list_panel.dart';
 import 'parts_panel.dart';
 import 'parts_sheet.dart';
 import 'toolbar.dart';
+import 'ui_scale.dart';
 import 'touch_controls.dart';
 
 /// Pantalla de trabajo: escena 3D a pantalla completa y paneles flotantes.
@@ -356,7 +357,12 @@ final class _WorkspacePageState extends State<WorkspacePage> {
   }
 
   @override
-  Widget build(BuildContext context) => CanvasFitObserver(
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _settings,
+        builder: _buildObserved,
+      );
+
+  Widget _buildObserved(BuildContext context, Widget? _) => CanvasFitObserver(
         currentSize: () => _scene == null ? null : _three.screenSize,
         currentDpr: () => _three.dpr,
         effectiveDpr: _governor.dprFor,
@@ -368,7 +374,10 @@ final class _WorkspacePageState extends State<WorkspacePage> {
         color: const Color(0xFFF4F4F5),
         child: LayoutBuilder(builder: (context, constraints) {
           _input.viewport = constraints.biggest;
-          _compact = constraints.maxWidth < compactBreakpoint || _touchFirst;
+          final factor = _settings.uiSize.factor;
+          // El ancho que ve la interfaz ya descuenta la escala elegida.
+          _compact = constraints.maxWidth / factor < compactBreakpoint ||
+              _touchFirst;
           return Focus(
             focusNode: _focus,
             autofocus: true,
@@ -395,6 +404,19 @@ final class _WorkspacePageState extends State<WorkspacePage> {
 
   List<Widget> _layers() => [
         Positioned.fill(child: _three.build()),
+        // Todo lo que no es la escena va en un lienzo escalado por el tamano
+        // de interfaz elegido en ajustes.
+        Positioned.fill(
+          child: UiScaleLayer(
+            factor: _settings.uiSize.factor,
+            child: Builder(
+              builder: (context) => Stack(children: _overlay(context)),
+            ),
+          ),
+        ),
+      ];
+
+  List<Widget> _overlay(BuildContext context) => [
         Positioned(
           left: 12,
           top: 12 + MediaQuery.paddingOf(context).top,
@@ -435,14 +457,15 @@ final class _WorkspacePageState extends State<WorkspacePage> {
             ),
           ),
         if (_scene == null) const Positioned.fill(child: _LoadingCover()),
-        ..._compact ? _compactLayers() : _desktopLayers(),
+        ..._compact ? _compactLayers(context) : _desktopLayers(),
       ];
 
   /// Pantalla chica o tactil: catalogo en barra inferior, botones flotantes
   /// sobre ella y una barra superior minima.
-  List<Widget> _compactLayers() {
+  List<Widget> _compactLayers(BuildContext context) {
     final inset = MediaQuery.paddingOf(context);
-    final height = _input.viewport.height;
+    // Alto que ve la interfaz, sin la escala elegida.
+    final height = _input.viewport.height / UiScale.of(context);
     return [
       Positioned(
         right: 12 + inset.right,

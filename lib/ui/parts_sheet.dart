@@ -7,6 +7,7 @@ import '../domain/brick_catalog.dart';
 import '../interaction/viewport_input.dart';
 import 'brick_icon.dart';
 import 'panel.dart';
+import 'ui_scale.dart';
 import 'parts_panel.dart' show Divider;
 
 /// Altura minima de un area tactil.
@@ -103,8 +104,8 @@ final class _PartsSheetState extends State<PartsSheet> {
       );
 
   Widget _toggle({required bool open}) => ShadIconButton.ghost(
-        width: _tap,
-        height: _tap,
+        width: UiScale.target(context, _tap),
+        height: UiScale.target(context, _tap),
         iconSize: 20,
         icon: Icon(open ? LucideIcons.chevronDown : LucideIcons.chevronUp),
         onPressed: () => setState(() => _open = !open),
@@ -350,8 +351,8 @@ final class _Swatch extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: SizedBox(
-        width: _tap,
-        height: 52,
+        width: UiScale.target(context, _tap),
+        height: UiScale.target(context, 52),
         child: Center(
           child: Container(
             width: 32,
