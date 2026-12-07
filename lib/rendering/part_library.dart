@@ -145,7 +145,7 @@ final class PlasticMaterials {
         BrickLook.hovered => 0x303030,
         BrickLook.dragging => 0x202020,
         BrickLook.carried => 0x1F4FBF,
-        BrickLook.erase => 0xC21818,
+        BrickLook.erase => 0xFF6B6B,
         _ => 0x000000,
       };
 

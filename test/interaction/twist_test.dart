@@ -160,7 +160,8 @@ void main() {
       input.onPointerDown(_down(2, b(0)));
       twist(1, 2, math.pi / 3);
       rig.update(10);
-      expect((azimuth() - before).abs(), greaterThan(0.3));
+      // La camara sigue al giro de los dedos sin amplificarlo.
+      expect((azimuth() - before).abs(), closeTo(math.pi / 3, 0.25));
       input.onPointerUp(_up(1, a(1)));
       input.onPointerUp(_up(2, b(1)));
     });
