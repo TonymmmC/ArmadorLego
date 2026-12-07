@@ -1,4 +1,5 @@
-﻿import 'road_studs.dart';
+﻿import 'connectors.dart';
+import 'road_studs.dart';
 
 /// Celda local de la huella sin rotar: `i` a lo largo de x, `j` a lo largo de z.
 typedef StudCell = (int, int);
@@ -37,6 +38,7 @@ final class BrickType {
     this.extraStudPoints = const [],
     this.meshAtOrigin = false,
     this.rolls = false,
+    this.sideStuds = const [],
   });
 
   final String id;
@@ -68,6 +70,9 @@ final class BrickType {
   /// Pieza con ruedas: se apoya en cualquier superficie plana, no solo en
   /// studs. El chasis rueda sobre la placa base o sobre una calle.
   final bool rolls;
+
+  /// Studs en las caras laterales (piezas SNOT), medidos sobre la malla.
+  final List<SideStud> sideStuds;
 
   String get meshAsset => 'assets/parts/$id.glb';
 
@@ -222,10 +227,10 @@ abstract final class BrickCatalog {
     BrickType(id: '3823', name: 'Parabrisas 2x4x2', width: 4, depth: 2, heightPlates: 6, category: BrickCategory.vehicles, shape: BrickShape.window, studCells: [(0, 0), (3, 0)]),
     BrickType(id: '3829c01', name: 'Volante', width: 2, depth: 1, heightPlates: 6, category: BrickCategory.vehicles, studCells: []),
     // Laterales: studs en una cara. El origen LDraw es el centro de la huella.
-    BrickType(id: '87087', name: 'Ladrillo 1x1 con stud lateral', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
+    BrickType(id: '87087', name: 'Ladrillo 1x1 con stud lateral', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south)]),
     BrickType(id: '4070', name: 'Ladrillo 1x1 con faro', width: 1, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
-    BrickType(id: '30414', name: 'Ladrillo 1x4 con studs laterales', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
-    BrickType(id: '11211', name: 'Ladrillo 1x2 con dos studs laterales', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true),
+    BrickType(id: '30414', name: 'Ladrillo 1x4 con studs laterales', width: 4, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south), SideStud((2, 0), 1, Facing.south), SideStud((3, 0), 1, Facing.south)]),
+    BrickType(id: '11211', name: 'Ladrillo 1x2 con dos studs laterales', width: 2, depth: 1, heightPlates: 3, category: BrickCategory.lateral, meshAtOrigin: true, sideStuds: [SideStud((0, 0), 1, Facing.south), SideStud((1, 0), 1, Facing.south)]),
   ];
 
   static BrickType byId(String id) => all.firstWhere((type) => type.id == id);
